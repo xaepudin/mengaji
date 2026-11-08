@@ -7,6 +7,7 @@ import com.quran.labs.androidquran.database.TranslationsDBAdapter
 import com.quran.labs.androidquran.util.QuranFileUtils
 import com.quran.labs.androidquran.util.QuranSettings
 import com.quran.mobile.di.qualifier.ApplicationContext
+import com.quran.mobile.translation.model.LocalTranslation
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
@@ -16,10 +17,12 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /**
- * Loads the user's currently selected translation for ayah search results.
+ * Loads the user's currently selected translation for ayah search results and collection reading.
  *
  * When more than one translation is active, the first one in the translation manager's display
- * order is used, matching what the reader shows first.
+ * order is used, matching what the reader shows first. If no translation is marked active, the
+ * first downloaded translation is used instead, mirroring the reader's fallback to all available
+ * translations.
  */
 @SingleIn(AppScope::class)
 class AyahSearchTranslationRepository @Inject constructor(
@@ -32,15 +35,12 @@ class AyahSearchTranslationRepository @Inject constructor(
   suspend fun translationsFor(ayahIds: List<Int>): Map<Int, String> {
     if (ayahIds.isEmpty()) return emptyMap()
 
-    val activeTranslations = quranSettings.activeTranslations
-    if (activeTranslations.isEmpty()) return emptyMap()
-
     return withContext(Dispatchers.IO) {
       try {
-        val translation = translationsDBAdapter.getTranslations().first()
-          .sortedBy { it.displayOrder }
-          .firstOrNull { activeTranslations.contains(it.filename) }
-          ?: return@withContext emptyMap()
+        val translation = selectTranslation(
+          activeTranslations = quranSettings.activeTranslations,
+          downloadedTranslations = translationsDBAdapter.getTranslations().first()
+        ) ?: return@withContext emptyMap()
 
         DatabaseHandler.getDatabaseHandler(context, translation.filename, quranFileUtils)
           .getTranslationTexts(ayahIds)
@@ -52,4 +52,20 @@ class AyahSearchTranslationRepository @Inject constructor(
       }
     }
   }
+}
+
+/**
+ * Picks the translation to show under a result.
+ *
+ * The reader falls back to every downloaded translation when none is selected, so mirror that
+ * behaviour here with the first available translation instead of silently showing no translation.
+ */
+internal fun selectTranslation(
+  activeTranslations: Set<String>,
+  downloadedTranslations: List<LocalTranslation>
+): LocalTranslation? {
+  if (downloadedTranslations.isEmpty()) return null
+
+  val ordered = downloadedTranslations.sortedBy { it.displayOrder }
+  return ordered.firstOrNull { activeTranslations.contains(it.filename) } ?: ordered.first()
 }
