@@ -161,8 +161,8 @@ internal fun AyahBookmarkSheet(
               creatingCollection = false
               newCollectionName = ""
             },
-            onCreate = {
-              val name = newCollectionName.trim()
+            onCreate = { submitted ->
+              val name = submitted.trim()
               if (name.isNotEmpty()) {
                 onCreateCollection(name)
               }
@@ -209,7 +209,7 @@ internal fun AyahBookmarkSheet(
             nameError = creation.nameError,
             onNameChange = { eventSink(AyahBookmarkEvent.CollectionNameChanged(it)) },
             onCancel = { eventSink(AyahBookmarkEvent.CancelCreatingCollection) },
-            onCreate = { eventSink(AyahBookmarkEvent.CreateCollection(creation.name)) },
+            onCreate = { eventSink(AyahBookmarkEvent.CreateCollection(it)) },
             isTag = true
           )
         }

@@ -1,15 +1,18 @@
 package com.quran.labs.androidquran.view
 
 import android.content.Context
+import android.graphics.PointF
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import com.quran.labs.androidquran.data.HafizCoverStyle
 import com.quran.labs.androidquran.data.HafizModeType
 import com.quran.labs.androidquran.ui.helpers.AyahSelectedListener
 import com.quran.labs.androidquran.ui.util.PageController
 import com.quran.labs.androidquran.util.QuranSettings
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
  * Layout class for a single Arabic page of the Quran, with margins/background.
@@ -20,6 +23,9 @@ import kotlin.math.abs
 open class QuranImagePageLayout(context: Context) : QuranPageLayout(context) {
 
   private lateinit var imageView: HighlightingImageView
+  private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+  private var longPressPoint: PointF? = null
+  private var isDragging = false
 
   init {
     this.initialize()
@@ -57,6 +63,7 @@ open class QuranImagePageLayout(context: Context) : QuranPageLayout(context) {
         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
           imageView.stopHafizContinuousReveal()
       }
+      handleLongPressDrag(event)
       gestureDetector.onTouchEvent(event)
     }
     imageView.setOnTouchListener(gestureListener)
@@ -65,6 +72,32 @@ open class QuranImagePageLayout(context: Context) : QuranPageLayout(context) {
   }
 
   fun getImageView(): HighlightingImageView = imageView
+
+  // GestureDetector doesn't report any movement after a long press
+  private fun handleLongPressDrag(event: MotionEvent) {
+    val start = longPressPoint ?: return
+    when (event.actionMasked) {
+      MotionEvent.ACTION_MOVE -> {
+        isDragging = isDragging || hypot(event.x - start.x, event.y - start.y) > touchSlop
+        if (isDragging) {
+          pageController.handleTouchEvent(
+            event,
+            AyahSelectedListener.EventType.LONG_PRESS_DRAG,
+            pageNumber
+          )
+        }
+      }
+      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+        longPressPoint = null
+        isDragging = false
+        pageController.handleTouchEvent(
+          event,
+          AyahSelectedListener.EventType.LONG_PRESS_END,
+          pageNumber
+        )
+      }
+    }
+  }
 
   inner class PageGestureDetector : GestureDetector.SimpleOnGestureListener() {
     override fun onDown(e: MotionEvent): Boolean = true
@@ -86,6 +119,8 @@ open class QuranImagePageLayout(context: Context) : QuranPageLayout(context) {
     }
 
     override fun onLongPress(event: MotionEvent) {
+      longPressPoint = PointF(event.x, event.y)
+      imageView.parent.requestDisallowInterceptTouchEvent(true)
       pageController.handleTouchEvent(
         event,
         AyahSelectedListener.EventType.LONG_PRESS,

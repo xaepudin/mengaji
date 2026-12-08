@@ -45,6 +45,7 @@ import com.quran.labs.androidquran.ui.helpers.QuranNavigator
 import com.quran.labs.androidquran.util.QuranSettings
 import com.quran.labs.androidquran.util.QuranUtils
 import com.quran.mobile.collection.AyahCollectionDao
+import com.quran.mobile.feature.share.R as ShareR
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -869,7 +870,7 @@ class AyahSearchActivity : AppCompatActivity() {
     }
     val clipboard = getSystemService(ClipboardManager::class.java)
     clipboard?.setPrimaryClip(ClipData.newPlainText(reference, body))
-    Toast.makeText(this, R.string.ayah_copied_popup, Toast.LENGTH_SHORT).show()
+    Toast.makeText(this, ShareR.string.ayah_copied_popup, Toast.LENGTH_SHORT).show()
   }
 
   private fun addResultToCollection(result: AyahSearchResult) {
