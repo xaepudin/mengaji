@@ -11,6 +11,7 @@
   <string translatable="false" name="prefs_page_theme">pageTheme</string>
   <string translatable="false" name="prefs_dual_page_enabled">useDualPageMode</string>
   <string translatable="false" name="prefs_sura_translated_name">suraTranslatedName</string>
+  <string translatable="false" name="prefs_show_juz_tab">showJuzTab</string>
   <string translatable="false" name="prefs_overlay_page_info">overlayPageInfo</string>
   <string translatable="false" name="prefs_display_marker_popup">displayMarkerPopup</string>
   <string translatable="false" name="prefs_highlight_bookmarks">highlightBookmarks</string>

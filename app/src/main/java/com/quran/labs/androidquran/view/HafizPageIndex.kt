@@ -41,7 +41,8 @@ internal class HafizPageIndex private constructor(
     val allGlyphs: List<GlyphCoords>,
     val sortedWordGlyphs: List<GlyphCoords>,
     val wordRows: List<AyahBounds>,
-    val fallbackBounds: List<RectF>
+    val fallbackBounds: List<RectF>,
+    val hasWordData: Boolean = sortedWordGlyphs.isNotEmpty() || wordRows.isNotEmpty()
   ) {
     fun wordCount(showAyahNumbers: Boolean): Int =
       if (showAyahNumbers) wordCountWithNumbers else wordCountWithoutNumbers
@@ -98,7 +99,12 @@ internal class HafizPageIndex private constructor(
 
   companion object {
     @JvmStatic
-    fun build(coordinates: AyahCoordinates): HafizPageIndex {
+    @JvmOverloads
+    fun build(
+      coordinates: AyahCoordinates,
+      scopeStart: SuraAyah? = null,
+      scopeEnd: SuraAyah? = null
+    ): HafizPageIndex {
       val pageLineBounds = HafizRevealBounds.computePageLineBounds(coordinates.ayahCoordinates)
       val glyphs = coordinates.glyphCoordinates
       val rawKeys = coordinates.ayahCoordinates.keys
@@ -110,19 +116,28 @@ internal class HafizPageIndex private constructor(
       }
       parsed.sortBy { it.second }
 
-      val entries = ArrayList<AyahEntry>(parsed.size)
-      val entryByKey = HashMap<String, AyahEntry>(parsed.size * 2)
+      val activeParsed = if (scopeStart != null && scopeEnd != null) {
+        val scoped = parsed.filter { it.second in scopeStart..scopeEnd }
+        if (scoped.isNotEmpty()) scoped else parsed
+      } else {
+        parsed
+      }
+
+      val entries = ArrayList<AyahEntry>(activeParsed.size)
+      val entryByKey = HashMap<String, AyahEntry>(activeParsed.size * 2)
       var runningWithNumbers = 0
       var runningWithoutNumbers = 0
 
-      for ((key, suraAyah) in parsed) {
+      val hasWordRows = HafizRevealBounds.hasWordLevelRows(coordinates.wordCoordinates)
+
+      for ((key, suraAyah) in activeParsed) {
         val allGlyphs = glyphs?.glyphsByAyah?.get(suraAyah).orEmpty()
         val sortedWordGlyphs = if (allGlyphs.isNotEmpty()) {
           allGlyphs.filter { it.glyph is WordGlyph }.sortedBy { it.glyph.position }
         } else {
           emptyList()
         }
-        val wordRows = coordinates.wordCoordinates[key].orEmpty()
+        val wordRows = if (hasWordRows) coordinates.wordCoordinates[key].orEmpty() else emptyList()
         val fallbackBounds = coordinates.ayahCoordinates[key]?.map { it.bounds }.orEmpty()
 
         val countWithNumbers: Int
@@ -131,8 +146,11 @@ internal class HafizPageIndex private constructor(
           countWithNumbers = sortedWordGlyphs.size
           countWithoutNumbers = sortedWordGlyphs.size
         } else if (wordRows.isNotEmpty()) {
-          countWithNumbers = wordRows.size - 1
+          countWithNumbers = (wordRows.size - 1).coerceAtLeast(1)
           countWithoutNumbers = wordRows.size
+        } else if (fallbackBounds.isNotEmpty()) {
+          countWithNumbers = 1
+          countWithoutNumbers = 1
         } else {
           countWithNumbers = 0
           countWithoutNumbers = 0

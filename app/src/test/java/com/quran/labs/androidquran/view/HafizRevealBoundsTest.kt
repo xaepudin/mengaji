@@ -109,6 +109,26 @@ class HafizRevealBoundsTest {
     assertThat(HafizRevealBounds.coveredBounds(coordinates, ayah, 1, true)).isEmpty()
   }
 
+  @Test
+  fun `line-level only ayahinfo databases cover all lines without dropping the last line`() {
+    val lineOnlyRows = mapOf(
+      "1:1" to listOf(
+        AyahBounds(1, 1, RectF(0f, 0f, 200f, 50f)),
+        AyahBounds(2, 2, RectF(0f, 60f, 200f, 110f))
+      )
+    )
+    val coordinates = AyahCoordinates(
+      1,
+      lineOnlyRows,
+      null,
+      wordCoordinates = lineOnlyRows
+    )
+
+    assertThat(HafizRevealBounds.wordCount(coordinates, ayah, true)).isEqualTo(0)
+    assertThat(HafizRevealBounds.coveredBounds(coordinates, ayah, 0, true)).hasSize(2)
+    assertThat(HafizRevealBounds.coveredBounds(coordinates, ayah, 1, true)).isEmpty()
+  }
+
   private fun glyphCoordinates(): AyahCoordinates {
     val glyphs = listOf(
       GlyphCoords(WordGlyph(ayah, 1, 1), 1, RectF(100f, 0f, 200f, 50f)),

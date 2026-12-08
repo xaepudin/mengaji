@@ -154,8 +154,8 @@ class AyahMenuPresenter(
       AyahMenuEvent.ShowOtherReadingBookmarks -> if (ayah != null) {
         onAction(AyahMenuAction.ShowReadingBookmarks(ayah))
       }
-      AyahMenuEvent.ShowCollections -> if (ayah != null) {
-        onAction(AyahMenuAction.ShowCollections(ayah))
+      AyahMenuEvent.ShowCollections -> {
+        onAction(AyahMenuAction.ShowCollections(start))
       }
       is AyahMenuEvent.SetHighlight -> writeHighlights {
         ayatBetween(start, end).forEach { highlightsDao.setHighlight(it, event.color) }

@@ -1,13 +1,19 @@
 package com.quran.labs.androidquran.ui.collection
 
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.CheckBox
+import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -15,7 +21,9 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.quran.data.core.QuranInfo
 import com.quran.data.model.SuraAyah
+import com.quran.data.model.highlight.HighlightColor
 import com.quran.labs.androidquran.R
+import com.quran.labs.androidquran.common.ui.core.HighlightColors
 import com.quran.labs.androidquran.data.QuranDisplayData
 import com.quran.mobile.collection.AyahCollectionDao
 import com.quran.mobile.collection.model.AyahCollection
@@ -35,17 +43,27 @@ object CollectionDialogs {
     dao: AyahCollectionDao,
     onCreated: (AyahCollection) -> Unit = {}
   ) {
-    showTextInputDialog(
+    showCollectionEditDialog(
       activity = activity,
       titleRes = R.string.collection_new,
-      hintRes = R.string.collection_name_hint,
-      initialText = "",
-      positiveRes = R.string.collection_create,
-      requiredRes = R.string.collection_name_required
-    ) { name ->
+      initialName = "",
+      initialNote = "",
+      initialColor = null,
+      initialShowOnPage = false,
+      positiveRes = R.string.collection_create
+    ) { name, note, color, showOnPage ->
       activity.lifecycleScope.launch {
-        val id = dao.createCollection(name)
-        onCreated(AyahCollection(id = id, name = name, entryCount = 0))
+        val id = dao.createCollection(name, note, color, showOnPage)
+        onCreated(
+          AyahCollection(
+            id = id,
+            name = name,
+            entryCount = 0,
+            note = note,
+            color = color,
+            showOnPage = color != null && showOnPage
+          )
+        )
       }
     }
   }
@@ -56,16 +74,17 @@ object CollectionDialogs {
     collection: AyahCollection,
     onRenamed: () -> Unit = {}
   ) {
-    showTextInputDialog(
+    showCollectionEditDialog(
       activity = activity,
-      titleRes = R.string.collection_rename,
-      hintRes = R.string.collection_name_hint,
-      initialText = collection.name,
-      positiveRes = R.string.collection_save,
-      requiredRes = R.string.collection_name_required
-    ) { name ->
+      titleRes = R.string.collection_edit,
+      initialName = collection.name,
+      initialNote = collection.note,
+      initialColor = collection.color,
+      initialShowOnPage = collection.showOnPage,
+      positiveRes = R.string.collection_save
+    ) { name, note, color, showOnPage ->
       activity.lifecycleScope.launch {
-        dao.renameCollection(collection.id, name)
+        dao.updateCollection(collection.id, name, note, color, showOnPage)
         onRenamed()
       }
     }
@@ -96,16 +115,18 @@ object CollectionDialogs {
     entry: AyahCollectionEntry,
     onRenamed: () -> Unit = {}
   ) {
-    showTextInputDialog(
+    showNameAndNoteDialog(
       activity = activity,
-      titleRes = R.string.collection_entry_rename,
-      hintRes = R.string.collection_entry_name,
-      initialText = entry.name,
+      titleRes = R.string.collection_entry_edit,
+      nameHintRes = R.string.collection_entry_name,
+      noteHintRes = R.string.collection_entry_note_hint,
+      initialName = entry.name,
+      initialNote = entry.note,
       positiveRes = R.string.collection_save,
       requiredRes = R.string.collection_entry_name_required
-    ) { name ->
+    ) { name, note ->
       activity.lifecycleScope.launch {
-        dao.renameEntry(entry.id, name)
+        dao.updateEntryDetails(entry.id, name, note)
         onRenamed()
       }
     }
@@ -152,6 +173,7 @@ object CollectionDialogs {
     val summaryView = view.findViewById<TextView>(R.id.range_summary)
     val nameLayout = view.findViewById<TextInputLayout>(R.id.entry_name_layout)
     val nameInput = view.findViewById<TextInputEditText>(R.id.entry_name_input)
+    val noteInput = view.findViewById<TextInputEditText>(R.id.entry_note_input)
 
     val suraNames = (1..114).map { sura ->
       "$sura. ${quranDisplayData.getSuraName(activity, sura, false)}"
@@ -221,6 +243,7 @@ object CollectionDialogs {
       suppressNameWatcher = true
       nameInput.setText(existingEntry.name)
       nameInput.setSelection(existingEntry.name.length)
+      noteInput.setText(existingEntry.note)
       suppressNameWatcher = false
     }
     updateSummaryAndDefaultName()
@@ -326,14 +349,15 @@ object CollectionDialogs {
         val finalName = rawName.ifEmpty {
           collectionRangeLabel(activity, quranDisplayData, startSura, startAyah, endSura, endAyah)
         }
+        val finalNote = noteInput.text?.toString()?.trim().orEmpty()
         dialog.dismiss()
         val start = SuraAyah(startSura, startAyah)
         val end = SuraAyah(endSura, endAyah)
         activity.lifecycleScope.launch {
           if (existingEntry == null) {
-            dao.addEntry(collectionId, finalName, start, end)
+            dao.addEntry(collectionId, finalName, start, end, finalNote)
           } else {
-            dao.updateEntryRange(existingEntry.id, finalName, start, end)
+            dao.updateEntryRange(existingEntry.id, finalName, start, end, finalNote)
           }
           onSaved()
         }
@@ -421,6 +445,7 @@ object CollectionDialogs {
     val rangeInfo = view.findViewById<TextView>(R.id.range_info)
     val inputLayout = view.findViewById<TextInputLayout>(R.id.text_input_layout)
     val input = view.findViewById<TextInputEditText>(R.id.text_input)
+    val noteInput = view.findViewById<TextInputEditText>(R.id.note_input)
 
     val rangeLabel = collectionRangeLabel(activity, quranDisplayData, start, end)
     rangeInfo.text = rangeLabel
@@ -441,9 +466,10 @@ object CollectionDialogs {
           inputLayout.error = activity.getString(R.string.collection_entry_name_required)
           return@setOnClickListener
         }
+        val note = noteInput.text?.toString()?.trim().orEmpty()
         dialog.dismiss()
         activity.lifecycleScope.launch {
-          dao.addEntry(collection.id, name, start, end)
+          dao.addEntry(collection.id, name, start, end, note)
           onAdded(collection)
         }
       }
@@ -451,22 +477,159 @@ object CollectionDialogs {
     dialog.show()
   }
 
-  private fun showTextInputDialog(
+  private fun showCollectionEditDialog(
     activity: FragmentActivity,
     @StringRes titleRes: Int,
-    @StringRes hintRes: Int,
-    initialText: String,
+    initialName: String,
+    initialNote: String,
+    initialColor: HighlightColor?,
+    initialShowOnPage: Boolean,
     @StringRes positiveRes: Int,
-    @StringRes requiredRes: Int,
-    onPositive: (String) -> Unit
+    onPositive: (name: String, note: String, color: HighlightColor?, showOnPage: Boolean) -> Unit
   ) {
-    val view = LayoutInflater.from(activity).inflate(R.layout.dialog_edit_text, null)
+    val view = LayoutInflater.from(activity).inflate(R.layout.dialog_collection_edit, null)
     val inputLayout = view.findViewById<TextInputLayout>(R.id.text_input_layout)
     val input = view.findViewById<TextInputEditText>(R.id.text_input)
+    val noteLayout = view.findViewById<TextInputLayout>(R.id.note_input_layout)
+    val noteInput = view.findViewById<TextInputEditText>(R.id.note_input)
+    val colorSection = view.findViewById<View>(R.id.color_picker_section)
+    val swatchesRow = view.findViewById<LinearLayout>(R.id.color_swatches_row)
+    val showOnPageCheck = view.findViewById<CheckBox>(R.id.show_on_page_checkbox)
 
-    inputLayout.hint = activity.getString(hintRes)
-    input.setText(initialText)
-    input.setSelection(initialText.length)
+    inputLayout.hint = activity.getString(R.string.collection_name_hint)
+    input.setText(initialName)
+    input.setSelection(initialName.length)
+    noteLayout.hint = activity.getString(R.string.collection_note_hint)
+    noteInput.setText(initialNote)
+    noteInput.setSelection(initialNote.length)
+
+    colorSection.visibility = View.VISIBLE
+    var selectedColor: HighlightColor? = initialColor
+    showOnPageCheck.isChecked = if (initialColor != null) initialShowOnPage else true
+
+    val density = activity.resources.displayMetrics.density
+    val swatchSize = (32 * density).toInt()
+    val swatchMargin = (8 * density).toInt()
+    val selectedStroke = (2.5f * density).toInt()
+    val normalStroke = (1 * density).toInt()
+    val accentStrokeColor = ContextCompat.getColor(activity, R.color.accent_navy_gold)
+    val mutedStrokeColor = ContextCompat.getColor(activity, R.color.card_stroke_color)
+
+    val options: List<HighlightColor?> = listOf(null) + HighlightColors.sorted.map { it.highlightColor }
+    val swatchViews = mutableListOf<Pair<HighlightColor?, TextView>>()
+
+    fun refreshSwatches() {
+      showOnPageCheck.visibility = if (selectedColor != null) View.VISIBLE else View.GONE
+      for ((color, swatch) in swatchViews) {
+        val isSelected = color == selectedColor
+        val bg = GradientDrawable().apply {
+          shape = GradientDrawable.OVAL
+          if (color == null) {
+            setColor(Color.TRANSPARENT)
+          } else {
+            val spec = HighlightColors[color]
+            setColor(
+              Color.argb(
+                255,
+                (spec.color.red * 255).toInt(),
+                (spec.color.green * 255).toInt(),
+                (spec.color.blue * 255).toInt()
+              )
+            )
+          }
+          setStroke(
+            if (isSelected) selectedStroke else normalStroke,
+            if (isSelected) accentStrokeColor else mutedStrokeColor
+          )
+        }
+        swatch.background = bg
+        swatch.text = when {
+          color == null -> "×"
+          isSelected -> "✓"
+          else -> ""
+        }
+      }
+    }
+
+    for (color in options) {
+      val swatch = TextView(activity).apply {
+        layoutParams = LinearLayout.LayoutParams(swatchSize, swatchSize).apply {
+          marginEnd = swatchMargin
+        }
+        gravity = Gravity.CENTER
+        textSize = 14f
+        setTextColor(
+          if (color == null) {
+            ContextCompat.getColor(activity, R.color.sura_details_color)
+          } else {
+            Color.argb(190, 0, 0, 0)
+          }
+        )
+        contentDescription = if (color == null) {
+          activity.getString(R.string.collection_color_none)
+        } else {
+          activity.getString(HighlightColors[color].nameResourceId)
+        }
+        setOnClickListener {
+          val wasNull = selectedColor == null
+          selectedColor = color
+          if (wasNull && color != null) {
+            showOnPageCheck.isChecked = true
+          }
+          refreshSwatches()
+        }
+      }
+      swatchesRow.addView(swatch)
+      swatchViews.add(color to swatch)
+    }
+    refreshSwatches()
+
+    val dialog = AlertDialog.Builder(activity)
+      .setTitle(titleRes)
+      .setView(view)
+      .setPositiveButton(positiveRes, null)
+      .setNegativeButton(android.R.string.cancel, null)
+      .create()
+    dialog.setOnShowListener {
+      dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val text = input.text?.toString()?.trim().orEmpty()
+        if (text.isEmpty()) {
+          inputLayout.error = activity.getString(R.string.collection_name_required)
+          return@setOnClickListener
+        }
+        val note = noteInput.text?.toString()?.trim().orEmpty()
+        val finalColor = selectedColor
+        val finalShowOnPage = finalColor != null && showOnPageCheck.isChecked
+        dialog.dismiss()
+        onPositive(text, note, finalColor, finalShowOnPage)
+      }
+    }
+    dialog.show()
+  }
+
+  private fun showNameAndNoteDialog(
+    activity: FragmentActivity,
+    @StringRes titleRes: Int,
+    @StringRes nameHintRes: Int,
+    @StringRes noteHintRes: Int,
+    initialName: String,
+    initialNote: String,
+    @StringRes positiveRes: Int,
+    @StringRes requiredRes: Int,
+    onPositive: (name: String, note: String) -> Unit
+  ) {
+    val view = LayoutInflater.from(activity).inflate(R.layout.dialog_collection_edit, null)
+    val inputLayout = view.findViewById<TextInputLayout>(R.id.text_input_layout)
+    val input = view.findViewById<TextInputEditText>(R.id.text_input)
+    val noteLayout = view.findViewById<TextInputLayout>(R.id.note_input_layout)
+    val noteInput = view.findViewById<TextInputEditText>(R.id.note_input)
+
+    inputLayout.hint = activity.getString(nameHintRes)
+    input.setText(initialName)
+    input.setSelection(initialName.length)
+    noteLayout.hint = activity.getString(noteHintRes)
+    noteInput.setText(initialNote)
+    noteInput.setSelection(initialNote.length)
 
     val dialog = AlertDialog.Builder(activity)
       .setTitle(titleRes)
@@ -481,8 +644,9 @@ object CollectionDialogs {
           inputLayout.error = activity.getString(requiredRes)
           return@setOnClickListener
         }
+        val note = noteInput.text?.toString()?.trim().orEmpty()
         dialog.dismiss()
-        onPositive(text)
+        onPositive(text, note)
       }
     }
     dialog.show()

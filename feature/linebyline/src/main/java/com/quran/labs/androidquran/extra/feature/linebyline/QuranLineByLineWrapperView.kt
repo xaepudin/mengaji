@@ -87,6 +87,7 @@ class QuranLineByLineWrapperView(
             ),
             ayahNumberFormatter = NumberFormat.getIntegerInstance(Locale("ar", "EG")),
             onClick = quranLineByLinePresenter::onClick,
+            onTap = { x, y -> scope.launch { quranLineByLinePresenter.onTap(x, y) } },
             onPagePositioned = quranLineByLinePresenter::onPagePositioned,
             onSelectionStart = { x, y -> scope.launch { quranLineByLinePresenter.startSelection(x, y) } },
             onSelectionModified = { offsetX, offsetY -> scope.launch { quranLineByLinePresenter.modifySelectionRange(offsetX, offsetY) } },

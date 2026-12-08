@@ -2,6 +2,7 @@ package com.quran.labs.androidquran.extra.feature.linebyline.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
@@ -9,11 +10,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import com.quran.data.model.SuraAyah
 import com.quran.data.source.PageContentType
+import kotlin.math.ceil
+import com.quran.labs.androidquran.extra.feature.linebyline.model.HighlightType
 import com.quran.labs.androidquran.extra.feature.linebyline.model.LineModel
 import com.quran.labs.androidquran.extra.feature.linebyline.model.PageInfo
 import com.quran.labs.androidquran.extra.feature.linebyline.ui.modifier.pageGradient
@@ -40,6 +50,7 @@ fun QuranPage(
   readingBookmarkComposable: @Composable (AyahHighlight, ImmutableList<Color>) -> Unit,
   sidelinesComposable: @Composable () -> Unit,
   onPagePositioned: (Float, Float, Int, Int) -> Unit,
+  onTap: (Float, Float) -> Unit,
   onSelectionStart: (Float, Float) -> Unit,
   onSelectionModified: (Float, Float) -> Unit,
   onSelectionEnd: () -> Unit,
@@ -92,10 +103,53 @@ fun QuranPage(
           readingBookmark.ayahHighlights.forEach { readingBookmarkComposable(it, colors) }
         }
 
+        val hifzCoverHighlight = pageInfo.ayahHighlights
+          .firstOrNull { it.highlightType is HighlightType.HifzCover }
+        val hifzCoverSpec = hifzCoverHighlight?.highlightType as? HighlightType.HifzCover
+        val hifzCoverRects = hifzCoverHighlight?.ayahHighlights.orEmpty()
+        val hifzMaskModifier = if (hifzCoverRects.isNotEmpty()) {
+          Modifier
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+              drawContent()
+              val lineHeight = size.width * ratio
+              val lastLineIndex = 14f
+              val lineHeightWithoutOverlap = (size.height - lineHeight) / lastLineIndex
+              val yStart = (lineHeight - lineHeightWithoutOverlap) / 2f
+              hifzCoverRects.forEach { rect ->
+                val x = rect.left * size.width
+                val width = ceil((rect.right - rect.left) * size.width)
+                val top = if (rect.lineId == 0) {
+                  0f
+                } else {
+                  yStart + lineHeightWithoutOverlap * rect.lineId
+                }
+                val bottom = if (rect.lineId >= 14) {
+                  size.height
+                } else {
+                  yStart + lineHeightWithoutOverlap * (rect.lineId + 1)
+                }
+                drawRect(
+                  color = Color.Black,
+                  topLeft = Offset(x, top),
+                  size = Size(width, (bottom - top).coerceAtLeast(0f)),
+                  blendMode = BlendMode.Clear
+                )
+              }
+            }
+        } else {
+          Modifier
+        }
+
         QuranLineLayout(
           lineHeightWidthRatio = ratio,
           allowLinesToOverlap = allowLinesToOverlap,
-          modifier = Modifier
+          modifier = hifzMaskModifier
+            .pointerInput(Unit) {
+              detectTapGestures(
+                onTap = { offset -> onTap(offset.x, offset.y) }
+              )
+            }
             .pointerInput(Unit) {
               detectDragGesturesAfterLongPress(
                 onDragStart = { onSelectionStart(it.x, it.y) },
@@ -125,18 +179,23 @@ fun QuranPage(
         }
 
         // highlights and ayah markers all overlay the QuranLineLayout
+        val hideMarkersForHiddenAyahs = hifzCoverSpec != null && !hifzCoverSpec.showAyahNumbers
+        val hiddenAyahSet = hifzCoverSpec?.hiddenAyahs.orEmpty()
+
         pageInfo.lineModels.forEach { lineInfo ->
           val lineId = lineInfo.lineId
 
-          // Ayah Markers
-          val markers = pageInfo.ayahMarkers.filter { it.lineId == lineId }
-          markers.forEach {
-            ayahMarkerInfoComposable(it)
-          }
+          pageInfo.ayahMarkers
+            .filter { marker ->
+              marker.lineId == lineId &&
+                  (!hideMarkersForHiddenAyahs || SuraAyah(marker.sura, marker.ayah) !in hiddenAyahSet)
+            }
+            .forEach { ayahMarkerInfoComposable(it) }
 
-          // Highlights
+          // Other overlay highlights (Selection, Audio, Bookmark)
           val highlights = pageInfo.ayahHighlights.filter { highlightAyah ->
             !highlightAyah.highlightType.isUnderText &&
+                highlightAyah.highlightType !is HighlightType.HifzCover &&
                 highlightAyah.ayahHighlights.any { it.lineId == lineId }
           }
           highlights.forEach { highlightAyah ->

@@ -20,7 +20,9 @@ import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.FrameLayout
@@ -76,6 +78,8 @@ import com.quran.labs.androidquran.common.audio.model.playback.AudioRequest
 import com.quran.labs.androidquran.common.audio.repository.AudioStatusRepository
 import com.quran.labs.androidquran.common.audio.repository.CurrentQariManager
 import com.quran.labs.androidquran.data.Constants
+import com.quran.labs.androidquran.view.DraggableMiniBarLayout
+import com.quran.labs.androidquran.data.HafizModeType
 import com.quran.labs.androidquran.data.HafizPageAction
 import com.quran.labs.androidquran.data.QuranDataProvider
 import com.quran.labs.androidquran.data.QuranDisplayData
@@ -106,8 +110,10 @@ import com.quran.labs.androidquran.ui.helpers.AyahSelectedListener
 import com.quran.labs.androidquran.ui.helpers.AyahTracker
 import com.quran.labs.androidquran.ui.helpers.JumpDestination
 import com.quran.labs.androidquran.ui.helpers.QuranDisplayHelper
+import com.quran.labs.androidquran.model.collection.UnifiedCollectionMigrator
 import com.quran.labs.androidquran.ui.collection.collectionRangeLabel
 import com.quran.labs.androidquran.ui.hafiz.HafizOptionsSheetWrapper
+import com.quran.labs.androidquran.ui.hafiz.HifzPageReviewSheetWrapper
 import com.quran.labs.androidquran.view.HafizPageProgress
 import com.quran.labs.androidquran.ui.helpers.QuranNavigator
 import com.quran.labs.androidquran.ui.helpers.QuranPage
@@ -136,6 +142,7 @@ import com.quran.mobile.feature.audiobar.AudioBarInjector
 import com.quran.mobile.feature.audiobar.AudioBarWrapper
 import com.quran.mobile.feature.audiobar.presenter.AudioBarEventRepository
 import com.quran.mobile.collection.AyahCollectionDao
+import com.quran.mobile.collection.HifzEntryDao
 import com.quran.mobile.feature.ayahbookmark.AyahBookmarkWrapper
 import com.quran.mobile.feature.ayahbookmark.state.AyahCollectionChoice
 import com.quran.mobile.feature.ayahbookmark.di.AyahBookmarkWrapperInjector
@@ -153,6 +160,8 @@ import com.quran.mobile.translation.model.LocalTranslation
 import com.quran.mobile.translation.verse.QuranAyahInfo
 import com.quran.page.common.data.QuranNaming
 import com.quran.page.common.factory.PageViewFactoryProvider
+import com.quran.reading.common.LineHifzCommand
+import com.quran.reading.common.LineHifzConfig
 import com.quran.reading.common.ReadingEventPresenter
 import dev.zacsweers.metro.Inject
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
@@ -205,16 +214,19 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
   private var hafizActionView: ImageButton? = null
   private var hafizMiniBar: View? = null
   private var hafizMiniProgress: TextView? = null
+  private var hafizMiniCollapseToggle: ImageButton? = null
   private var hafizMiniActionsGroup: View? = null
   private var hafizMiniHideAll: ImageButton? = null
   private var hafizMiniFirstWordContainer: View? = null
   private var hafizMiniFirstWordIcon: ImageView? = null
   private var hafizMiniFirstWordBadge: TextView? = null
   private var hafizMiniRevealAll: ImageButton? = null
+  private var hafizMiniLogReview: ImageButton? = null
   private var hafizMiniCollapsed: Boolean = false
   private var showAudioBarInHifz: Boolean = false
   private var lastHafizProgress: HafizPageProgress? = null
   private var hafizBottomInsetPx: Int = 0
+  private var hafizTopInsetPx: Int = 0
   private var isUpdatingHafizSettings = false
   private var promptedForExtraDownload = false
   private var isFoldableDeviceOpenAndVertical = false
@@ -262,6 +274,8 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
 
   @Inject lateinit var bookmarksDao: BookmarksDao
   @Inject lateinit var collectionDao: AyahCollectionDao
+  @Inject lateinit var hifzEntryDao: HifzEntryDao
+  @Inject lateinit var unifiedCollectionMigrator: UnifiedCollectionMigrator
   @Inject lateinit var recentPagePresenter: RecentPagePresenter
   @Inject lateinit var readingBookmarkPresenter: ReadingBookmarkPresenter
   @Inject lateinit var quranSettings: QuranSettings
@@ -326,6 +340,10 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
 
     // field injection
     pagerActivityComponent.inject(this)
+
+    if (savedInstanceState == null) {
+      applyHifzIntentState(intent)
+    }
 
     isFoldableDeviceOpenAndVertical =
       savedInstanceState?.getBoolean(LAST_FOLDING_STATE, isFoldableDeviceOpenAndVertical)
@@ -1080,6 +1098,11 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
 
   public override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    applyHifzIntentState(intent)
+    updateHafizActionIcon()
+    refreshQuranPages()
+    updateHafizMiniBar()
+    bindCurrentPageHafizProgress()
 
     val extras = intent.extras
     if (extras != null) {
@@ -1318,17 +1341,72 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     val miniBar = findViewById<View>(R.id.hafiz_mini_bar) ?: return
     hafizMiniBar = miniBar
     hafizMiniProgress = miniBar.findViewById(R.id.hafiz_mini_progress)
+    hafizMiniCollapseToggle = miniBar.findViewById(R.id.hafiz_mini_collapse_toggle)
     hafizMiniActionsGroup = miniBar.findViewById(R.id.hafiz_mini_actions_group)
     hafizMiniHideAll = miniBar.findViewById(R.id.hafiz_mini_hide_all)
     hafizMiniFirstWordContainer = miniBar.findViewById(R.id.hafiz_mini_first_word_container)
     hafizMiniFirstWordIcon = miniBar.findViewById(R.id.hafiz_mini_first_word_icon)
     hafizMiniFirstWordBadge = miniBar.findViewById(R.id.hafiz_mini_first_word_badge)
     hafizMiniRevealAll = miniBar.findViewById(R.id.hafiz_mini_reveal_all)
+    hafizMiniLogReview = miniBar.findViewById(R.id.hafiz_mini_log_review)
 
-    hafizMiniProgress?.setOnClickListener {
-      hafizMiniCollapsed = !hafizMiniCollapsed
-      updateHafizMiniBarCollapsedState()
+    hafizMiniLogReview?.setOnClickListener {
+      showHifzReviewSheet()
     }
+    lifecycleScope.launch {
+      unifiedCollectionMigrator.migrateIfNeeded()
+    }
+    lifecycleScope.launch {
+      readingEventPresenter.hifzProgressFlow.collect { lineProgress ->
+        if (lineProgress != null && lineProgress.page == currentPage) {
+          renderHafizProgress(
+            HafizPageProgress(
+              revealedAyahs = lineProgress.revealedAyahs,
+              totalAyahs = lineProgress.totalAyahs,
+              revealedWords = lineProgress.revealedWords,
+              totalWords = lineProgress.totalAyahs
+            )
+          )
+        }
+      }
+    }
+
+    val draggableBar = miniBar as? DraggableMiniBarLayout
+    draggableBar?.onDragMove = { rawX, rawY ->
+      val bounds = computeHafizMiniBarBounds(miniBar)
+      if (bounds != null) {
+        miniBar.translationX = rawX.coerceIn(bounds.minX, bounds.maxX)
+        miniBar.translationY = rawY.coerceIn(bounds.minY, bounds.maxY)
+      }
+    }
+    draggableBar?.onDragEnd = {
+      val bounds = computeHafizMiniBarBounds(miniBar)
+      if (bounds != null) {
+        val spanX = (bounds.maxX - bounds.minX).coerceAtLeast(1f)
+        val spanY = (bounds.maxY - bounds.minY).coerceAtLeast(1f)
+        val xFrac = ((miniBar.translationX - bounds.minX) / spanX).coerceIn(0f, 1f)
+        val yFrac = ((miniBar.translationY - bounds.minY) / spanY).coerceIn(0f, 1f)
+        quranSettings.setHafizBarPosition(xFrac, yFrac)
+      }
+    }
+    miniBar.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+      if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+        updateHafizMiniBarPosition(animated = false)
+      }
+    }
+    (miniBar.parent as? View)?.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+      if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+        updateHafizMiniBarPosition(animated = false)
+      }
+    }
+
+    val toggleCollapse = View.OnClickListener {
+      hafizMiniCollapsed = !hafizMiniCollapsed
+      updateHafizMiniBarCollapsedState(animated = true)
+      updateHafizMiniBarPosition(animated = false)
+    }
+    hafizMiniProgress?.setOnClickListener(toggleCollapse)
+    hafizMiniCollapseToggle?.setOnClickListener(toggleCollapse)
     hafizMiniHideAll?.setOnClickListener {
       applyHafizPageAction(HafizPageAction.HIDE_ALL)
     }
@@ -1360,6 +1438,14 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
       if (stableBottom > 0 || hafizBottomInsetPx == 0) {
         hafizBottomInsetPx = stableBottom
       }
+      val stableStatus = windowInsets.getInsetsIgnoringVisibility(
+        WindowInsetsCompat.Type.statusBars()
+      ).top
+      val topCutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout()).top
+      val stableTop = maxOf(stableStatus, topCutout)
+      if (stableTop > 0 || hafizTopInsetPx == 0) {
+        hafizTopInsetPx = stableTop
+      }
       updateHafizMiniBarPosition(animated = false)
       windowInsets
     }
@@ -1367,6 +1453,73 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
       updateHafizMiniBarPosition(animated = false)
     }
     updateHafizMiniBar()
+  }
+
+  private fun applyHifzIntentState(intent: Intent?) {
+    val startHifz = intent?.getBooleanExtra(EXTRA_START_HIFZ_MODE, false) == true
+    if (startHifz) {
+      val sSura = intent?.getIntExtra(EXTRA_HIFZ_SCOPE_START_SURA, -1) ?: -1
+      val sAyah = intent?.getIntExtra(EXTRA_HIFZ_SCOPE_START_AYAH, -1) ?: -1
+      val eSura = intent?.getIntExtra(EXTRA_HIFZ_SCOPE_END_SURA, -1) ?: -1
+      val eAyah = intent?.getIntExtra(EXTRA_HIFZ_SCOPE_END_AYAH, -1) ?: -1
+      if (sSura > 0 && sAyah > 0 && eSura > 0 && eAyah > 0) {
+        quranSettings.setActiveHifzScope(SuraAyah(sSura, sAyah), SuraAyah(eSura, eAyah))
+      } else {
+        quranSettings.setActiveHifzScope(null, null)
+      }
+      hafizMiniCollapsed = false
+      updateHafizSettingsSilently {
+        it.setHafizModeEnabled(true)
+        it.setHafizFirstWordsCount(0)
+      }
+    } else {
+      quranSettings.setActiveHifzScope(null, null)
+      if (quranSettings.isHafizModeEnabled) {
+        hafizMiniCollapsed = false
+        showAudioBarInHifz = false
+        lastHafizProgress = null
+        updateHafizSettingsSilently {
+          it.setHafizModeEnabled(false)
+          it.setHafizFirstWordsCount(0)
+        }
+      }
+    }
+  }
+
+  private fun syncLineByLineHifzConfig() {
+    val enabled = quranSettings.isHafizModeEnabled && !showingTranslation
+    readingEventPresenter.updateHifzConfig(
+      LineHifzConfig(
+        enabled = enabled,
+        perPage = HafizModeType.fromKey(quranSettings.hafizModeType) == HafizModeType.PAGE,
+        showAyahNumbers = quranSettings.isHafizShowAyahNumbers,
+        firstWordsCount = quranSettings.hafizFirstWordsCount,
+        scopeStart = quranSettings.activeHifzScopeStart,
+        scopeEnd = quranSettings.activeHifzScopeEnd
+      )
+    )
+  }
+
+  private fun showHifzReviewSheet() {
+    val page = currentPage
+    overlay.removeAllViews()
+    overlay.visibility = View.VISIBLE
+    toggleActionBarVisibility(false)
+    HifzPageReviewSheetWrapper.show(
+      activity = this,
+      quranSettings = quranSettings,
+      hifzEntryDao = hifzEntryDao,
+      quranInfo = quranInfo,
+      quranDisplayData = quranDisplayData,
+      page = page,
+      hostContainer = overlay,
+      onOpenHifzTab = { startActivity(QuranActivity.openHifzTabIntent(this)) },
+      onDismissed = {
+        overlay.removeAllViews()
+        overlay.visibility = View.GONE
+        setUiVisibility(!isActionBarHidden)
+      }
+    )
   }
 
   private fun isAudioBarPinnedInHifz(): Boolean {
@@ -1384,15 +1537,26 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     }
   }
 
-  private fun updateHafizMiniBarCollapsedState() {
+  private fun updateHafizMiniBarCollapsedState(animated: Boolean = false) {
     hafizMiniActionsGroup?.visibility = if (hafizMiniCollapsed) View.GONE else View.VISIBLE
-    hafizMiniProgress?.contentDescription = getString(
+    val toggleDesc = getString(
       if (hafizMiniCollapsed) R.string.hafiz_mini_expand else R.string.hafiz_mini_collapse
     )
-    hafizMiniBar?.alpha = if (hafizMiniCollapsed) 0.78f else 0.96f
+    hafizMiniProgress?.contentDescription = toggleDesc
+    hafizMiniCollapseToggle?.contentDescription = toggleDesc
+    val targetRotation = if (hafizMiniCollapsed) 0f else 180f
+    val targetAlpha = if (hafizMiniCollapsed) 0.80f else 0.96f
+    if (animated) {
+      hafizMiniCollapseToggle?.animate()?.rotation(targetRotation)?.setDuration(180)?.start()
+      hafizMiniBar?.animate()?.alpha(targetAlpha)?.setDuration(160)?.start()
+    } else {
+      hafizMiniCollapseToggle?.rotation = targetRotation
+      hafizMiniBar?.alpha = targetAlpha
+    }
   }
 
   private fun updateHafizMiniBar() {
+    syncLineByLineHifzConfig()
     updateAudioBarVisibility()
     val miniBar = hafizMiniBar ?: return
     val visible = quranSettings.isHafizModeEnabled && !showingTranslation
@@ -1445,30 +1609,65 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
       setBackgroundResource(if (allRevealed) R.drawable.hafiz_chip_selected_background else borderlessBg)
       imageTintList = if (allRevealed) accentTint else defaultTint
     }
+
+    hafizMiniLogReview?.apply {
+      setBackgroundResource(if (allRevealed) R.drawable.hafiz_chip_selected_background else borderlessBg)
+      imageTintList = if (allRevealed) accentTint else defaultTint
+    }
+  }
+
+  private data class MiniBarBounds(
+    val minX: Float,
+    val maxX: Float,
+    val minY: Float,
+    val maxY: Float
+  )
+
+  private fun computeHafizMiniBarBounds(miniBar: View): MiniBarBounds? {
+    val parent = miniBar.parent as? View ?: return null
+    val parentW = parent.width
+    val parentH = parent.height
+    val barW = miniBar.width
+    val barH = miniBar.height
+    if (parentW <= 0 || parentH <= 0 || barW <= 0 || barH <= 0) return null
+
+    val margin = 12f * resources.displayMetrics.density
+    val topBarShowing = !isActionBarHidden && toolBarArea.height > 0
+    val topObstruction = if (topBarShowing) toolBarArea.height.toFloat() else hafizTopInsetPx.toFloat()
+    val audioBarShowing = (!isActionBarHidden || isAudioBarPinnedInHifz()) &&
+      audioStatusBar.visibility == View.VISIBLE &&
+      audioStatusBar.height > 0
+    val bottomObstruction = if (audioBarShowing) {
+      audioStatusBar.height.toFloat()
+    } else {
+      hafizBottomInsetPx.toFloat()
+    }
+
+    val minX = margin
+    val maxX = (parentW - barW - margin).coerceAtLeast(minX)
+    val minY = topObstruction + margin
+    val maxY = (parentH - barH - bottomObstruction - margin).coerceAtLeast(minY)
+    return MiniBarBounds(minX, maxX, minY, maxY)
   }
 
   private fun updateHafizMiniBarPosition(animated: Boolean) {
     val miniBar = hafizMiniBar ?: return
     if (miniBar.visibility != View.VISIBLE) return
-    val margin = (14 * resources.displayMetrics.density).toInt()
-    val audioBarShowing = (!isActionBarHidden || isAudioBarPinnedInHifz()) &&
-      audioStatusBar.visibility == View.VISIBLE &&
-      audioStatusBar.height > 0
-    val audioOffset = if (audioBarShowing) {
-      audioStatusBar.height + margin
-    } else {
-      hafizBottomInsetPx + margin
+    val bounds = computeHafizMiniBarBounds(miniBar)
+    if (bounds == null) {
+      miniBar.post { updateHafizMiniBarPosition(animated = false) }
+      return
     }
-    val params = miniBar.layoutParams as? FrameLayout.LayoutParams
-    if (params != null && params.bottomMargin != margin) {
-      params.bottomMargin = margin
-      miniBar.layoutParams = params
-    }
-    val targetTranslationY = -(audioOffset - margin).toFloat()
+    val xFrac = quranSettings.hafizBarXFraction
+    val yFrac = quranSettings.hafizBarYFraction
+    val targetX = (bounds.minX + xFrac * (bounds.maxX - bounds.minX)).coerceIn(bounds.minX, bounds.maxX)
+    val targetY = (bounds.minY + yFrac * (bounds.maxY - bounds.minY)).coerceIn(bounds.minY, bounds.maxY)
     if (animated) {
-      miniBar.animate().translationY(targetTranslationY).setDuration(250).start()
+      miniBar.animate().translationX(targetX).translationY(targetY).setDuration(220).start()
     } else {
-      miniBar.translationY = targetTranslationY
+      miniBar.animate().cancel()
+      miniBar.translationX = targetX
+      miniBar.translationY = targetY
     }
   }
 
@@ -1480,7 +1679,19 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     }
     val fragment = pagerAdapter.getFragmentIfExists(viewPager.currentItem) as? QuranPage
     if (fragment == null) {
-      lastHafizProgress = null
+      val lineProgress = readingEventPresenter.hifzProgressFlow.value
+      if (lineProgress != null && lineProgress.page == currentPage) {
+        renderHafizProgress(
+          HafizPageProgress(
+            revealedAyahs = lineProgress.revealedAyahs,
+            totalAyahs = lineProgress.totalAyahs,
+            revealedWords = lineProgress.revealedWords,
+            totalWords = lineProgress.totalAyahs
+          )
+        )
+      } else {
+        lastHafizProgress = null
+      }
       return
     }
     val tracker = fragment.getAyahTracker()
@@ -1531,6 +1742,7 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
       disableHafizMode()
     } else {
       hafizMiniCollapsed = false
+      quranSettings.setActiveHifzScope(null, null)
       updateHafizSettingsSilently {
         it.setHafizModeEnabled(true)
         it.setHafizFirstWordsCount(0)
@@ -1548,6 +1760,7 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     hafizMiniCollapsed = false
     showAudioBarInHifz = false
     lastHafizProgress = null
+    quranSettings.setActiveHifzScope(null, null)
     updateHafizSettingsSilently {
       it.setHafizModeEnabled(false)
       it.setHafizFirstWordsCount(0)
@@ -1582,6 +1795,9 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
       onToggleKeepNavBar = { keep ->
         updateHafizSettingsSilently { it.setHafizKeepNavigationBarVisible(keep) }
         setUiVisibility(!isActionBarHidden)
+      },
+      onResetBarPosition = {
+        updateHafizMiniBarPosition(animated = true)
       },
       onUpdateSettings = { mutate ->
         updateHafizSettingsSilently(mutate)
@@ -1631,6 +1847,12 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
   }
 
   private fun applyHafizActionToPage(position: Int, page: Int, action: HafizPageAction) {
+    val lineCommand = when (action) {
+      HafizPageAction.HIDE_ALL -> LineHifzCommand.HIDE_ALL
+      HafizPageAction.REVEAL_ALL -> LineHifzCommand.REVEAL_ALL
+      HafizPageAction.REVEAL_FIRST_WORD -> LineHifzCommand.REVEAL_FIRST_WORD
+    }
+    readingEventPresenter.sendHifzCommand(page, lineCommand)
     val fragment = pagerAdapter.getFragmentIfExists(position) as? QuranPage ?: return
     fragment.getAyahTracker().applyHafizPageAction(page, action)
   }
@@ -2160,7 +2382,8 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
             id = collection.id,
             name = collection.name,
             entryCount = collection.entryCount,
-            isIncluded = collection.id in includedIds
+            isIncluded = collection.id in includedIds,
+            color = collection.color
           )
         }
       },
@@ -2174,7 +2397,8 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
       },
       onCreateCollection = { name ->
         createCollectionAndAdd(name, suraAyah, endSuraAyah)
-      }
+      },
+      isNightMode = quranSettings.isNightMode
     )
     overlay.removeAllViews()
     overlay.addView(
@@ -2193,13 +2417,25 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     end: SuraAyah
   ) {
     lifecycleScope.launch {
-      val entryName = collectionRangeLabel(this@PagerActivity, quranDisplayData, start, end)
-      collectionDao.addEntry(collectionId, entryName, start, end)
-      Toast.makeText(
-        this@PagerActivity,
-        getString(R.string.collection_added, collectionName),
-        Toast.LENGTH_SHORT
-      ).show()
+      val existing = collectionDao.entries(collectionId).firstOrNull { entry ->
+        entry.start == start && entry.end == end
+      }
+      if (existing != null) {
+        collectionDao.deleteEntry(existing.id)
+        Toast.makeText(
+          this@PagerActivity,
+          getString(R.string.collection_removed, collectionName),
+          Toast.LENGTH_SHORT
+        ).show()
+      } else {
+        val entryName = collectionRangeLabel(this@PagerActivity, quranDisplayData, start, end)
+        collectionDao.addEntry(collectionId, entryName, start, end)
+        Toast.makeText(
+          this@PagerActivity,
+          getString(R.string.collection_added, collectionName),
+          Toast.LENGTH_SHORT
+        ).show()
+      }
     }
   }
 
@@ -2471,6 +2707,11 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     const val EXTRA_HIGHLIGHT_AYAH: String = "highlightAyah"
     const val EXTRA_HIGHLIGHT_END_SURA: String = "highlightEndSura"
     const val EXTRA_HIGHLIGHT_END_AYAH: String = "highlightEndAyah"
+    const val EXTRA_START_HIFZ_MODE: String = "startHifzMode"
+    const val EXTRA_HIFZ_SCOPE_START_SURA: String = "hifzScopeStartSura"
+    const val EXTRA_HIFZ_SCOPE_START_AYAH: String = "hifzScopeStartAyah"
+    const val EXTRA_HIFZ_SCOPE_END_SURA: String = "hifzScopeEndSura"
+    const val EXTRA_HIFZ_SCOPE_END_AYAH: String = "hifzScopeEndAyah"
     const val LAST_WAS_DUAL_PAGES: String = "wasDualPages"
 
     private const val DEFAULT_HIDE_AFTER_TIME: Long = 2000

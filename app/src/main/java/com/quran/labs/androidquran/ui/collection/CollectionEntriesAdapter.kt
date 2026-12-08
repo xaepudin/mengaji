@@ -89,6 +89,13 @@ class CollectionEntriesAdapter(
       entry.start,
       entry.end
     )
+    if (entry.note.isNotBlank()) {
+      holder.note.visibility = View.VISIBLE
+      holder.note.text = entry.note
+    } else {
+      holder.note.visibility = View.GONE
+      holder.note.text = null
+    }
     val ayahCount = CollectionDialogs.countAyahsInRange(
       quranInfo,
       entry.startSura,
@@ -166,6 +173,7 @@ class CollectionEntriesAdapter(
     val number: TextView = itemView.findViewById(R.id.entry_number)
     val name: TextView = itemView.findViewById(R.id.entry_name)
     val range: TextView = itemView.findViewById(R.id.entry_range)
+    val note: TextView = itemView.findViewById(R.id.entry_note)
     val ayahCount: TextView = itemView.findViewById(R.id.entry_ayah_count)
     val dragHandle: ImageView = itemView.findViewById(R.id.drag_handle)
     val options: ImageButton = itemView.findViewById(R.id.entry_options)

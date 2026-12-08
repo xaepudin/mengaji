@@ -2,6 +2,7 @@ package com.quran.mobile.feature.ayahbookmark.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,11 +15,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.quran.data.model.highlight.HighlightColor
 import com.quran.labs.androidquran.common.ui.core.QuranIcons
+import com.quran.labs.androidquran.common.ui.core.icons.BookmarkIcon
 import com.quran.labs.androidquran.common.ui.core.icons.BookmarkOutlineIcon
 import com.quran.mobile.feature.ayahbookmark.R
 import com.quran.mobile.feature.ayahbookmark.state.AyahCollectionChoice
@@ -29,6 +33,15 @@ internal fun CollectionChoiceRow(
   onClick: () -> Unit,
   modifier: Modifier = Modifier
 ) {
+  val isDark = isSystemInDarkTheme()
+  val iconTint = collection.color?.let { collectionIconColor(it, isDark) }
+    ?: MaterialTheme.colorScheme.primary
+  val iconVector = when {
+    collection.isIncluded -> QuranIcons.CheckCircle
+    collection.color != null -> BookmarkIcon
+    else -> BookmarkOutlineIcon
+  }
+
   Row(
     modifier = modifier
       .fillMaxWidth()
@@ -38,9 +51,9 @@ internal fun CollectionChoiceRow(
     verticalAlignment = Alignment.CenterVertically
   ) {
     Icon(
-      imageVector = if (collection.isIncluded) QuranIcons.CheckCircle else BookmarkOutlineIcon,
+      imageVector = iconVector,
       contentDescription = null,
-      tint = MaterialTheme.colorScheme.primary,
+      tint = iconTint,
       modifier = Modifier.size(20.dp)
     )
     Text(
@@ -71,5 +84,15 @@ internal fun CollectionChoiceRow(
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+  }
+}
+
+private fun collectionIconColor(color: HighlightColor, isDark: Boolean): Color {
+  return when (color) {
+    HighlightColor.YELLOW -> if (isDark) Color(0xFFFDEC63) else Color(0xFFC79200)
+    HighlightColor.GREEN -> if (isDark) Color(0xFFC1EC71) else Color(0xFF3E8E41)
+    HighlightColor.BLUE -> if (isDark) Color(0xFFADD7FE) else Color(0xFF1976D2)
+    HighlightColor.PINK -> if (isDark) Color(0xFFFEB0CA) else Color(0xFFC2185B)
+    HighlightColor.PURPLE -> if (isDark) Color(0xFFD8B1FE) else Color(0xFF7B1FA2)
   }
 }

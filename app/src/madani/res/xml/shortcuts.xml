@@ -9,19 +9,39 @@
     <intent
         android:action="com.xaepudin.mengaji.last_page"
         android:targetPackage="com.xaepudin.mengaji"
-        android:targetClass="com.quran.labs.androidquran.ShortcutsActivity"
-        />
+        android:targetClass="com.quran.labs.androidquran.ShortcutsActivity" />
   </shortcut>
   <shortcut
-      android:shortcutId="jumpTo"
+      android:shortcutId="ayahSearch"
       android:enabled="true"
-      android:icon="@drawable/ic_baseline_arrow_upright_black_24"
-      android:shortcutShortLabel="@string/menu_jump"
-      android:shortcutLongLabel="@string/menu_jump">
+      android:icon="@drawable/ic_ayah_search"
+      android:shortcutShortLabel="@string/shortcut_search_short"
+      android:shortcutLongLabel="@string/shortcut_search_long">
     <intent
-        android:action="com.xaepudin.mengaji.jump_to"
+        android:action="com.xaepudin.mengaji.search"
         android:targetPackage="com.xaepudin.mengaji"
-        android:targetClass="com.quran.labs.androidquran.ShortcutsActivity"
-      />
+        android:targetClass="com.quran.labs.androidquran.ShortcutsActivity" />
+  </shortcut>
+  <shortcut
+      android:shortcutId="hifzMode"
+      android:enabled="true"
+      android:icon="@drawable/ic_hafiz_mode"
+      android:shortcutShortLabel="@string/shortcut_hifz_short"
+      android:shortcutLongLabel="@string/shortcut_hifz_long">
+    <intent
+        android:action="com.xaepudin.mengaji.hifz_mode"
+        android:targetPackage="com.xaepudin.mengaji"
+        android:targetClass="com.quran.labs.androidquran.ShortcutsActivity" />
+  </shortcut>
+  <shortcut
+      android:shortcutId="collections"
+      android:enabled="true"
+      android:icon="@drawable/ic_collection_24"
+      android:shortcutShortLabel="@string/shortcut_collections_short"
+      android:shortcutLongLabel="@string/shortcut_collections_long">
+    <intent
+        android:action="com.xaepudin.mengaji.collections"
+        android:targetPackage="com.xaepudin.mengaji"
+        android:targetClass="com.quran.labs.androidquran.ShortcutsActivity" />
   </shortcut>
 </shortcuts>

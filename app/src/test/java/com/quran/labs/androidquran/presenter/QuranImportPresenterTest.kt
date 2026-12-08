@@ -22,6 +22,7 @@ import com.quran.mobile.bookmark.model.ReadingBookmarkPageMapper
 import com.quran.mobile.bookmark.time.DefaultMobileSyncTimestampProvider
 import com.quran.mobile.collection.AyahCollectionDao
 import com.quran.mobile.collection.CollectionsDatabase
+import com.quran.mobile.collection.HifzProgressDao
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import io.reactivex.rxjava3.observers.TestObserver
@@ -59,6 +60,7 @@ class QuranImportPresenterTest {
       Properties(),
       CollectionsDatabase.Schema
     )
+    val collectionsDb = CollectionsDatabase(collectionDriver)
     importExportModel = BookmarkImportExportModel(
       context,
       BookmarkJsonModel(),
@@ -71,7 +73,8 @@ class QuranImportPresenterTest {
         DefaultMobileSyncTimestampProvider()
       ),
       FakeMobileSyncImporter(),
-      AyahCollectionDao(CollectionsDatabase(collectionDriver))
+      AyahCollectionDao(collectionsDb),
+      HifzProgressDao(collectionsDb)
     )
   }
 

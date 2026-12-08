@@ -2,7 +2,10 @@ CREATE TABLE collections (
   _id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL DEFAULT '',
+  show_on_page INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE collection_entries (
@@ -14,7 +17,8 @@ CREATE TABLE collection_entries (
   end_sura INTEGER NOT NULL,
   end_ayah INTEGER NOT NULL,
   position INTEGER NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  note TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX collection_entries_collection_id
@@ -24,6 +28,9 @@ allCollections:
 SELECT
   c._id AS _id,
   c.name AS name,
+  c.note AS note,
+  c.color AS color,
+  c.show_on_page AS show_on_page,
   COUNT(e._id) AS entry_count
 FROM collections c
 LEFT JOIN collection_entries e ON e.collection_id = c._id
@@ -34,17 +41,36 @@ collectionById:
 SELECT
   c._id AS _id,
   c.name AS name,
+  c.note AS note,
+  c.color AS color,
+  c.show_on_page AS show_on_page,
   COUNT(e._id) AS entry_count
 FROM collections c
 LEFT JOIN collection_entries e ON e.collection_id = c._id
 WHERE c._id = ?
 GROUP BY c._id;
 
+collectionByColor:
+SELECT
+  c._id AS _id,
+  c.name AS name,
+  c.note AS note,
+  c.color AS color,
+  c.show_on_page AS show_on_page,
+  COUNT(e._id) AS entry_count
+FROM collections c
+LEFT JOIN collection_entries e ON e.collection_id = c._id
+WHERE c.color = ?
+GROUP BY c._id
+ORDER BY c.show_on_page DESC, c._id ASC
+LIMIT 1;
+
 entriesForCollection:
 SELECT
   _id,
   collection_id,
   name,
+  note,
   start_sura,
   start_ayah,
   end_sura,
@@ -54,6 +80,24 @@ FROM collection_entries
 WHERE collection_id = ?
 ORDER BY position ASC, _id ASC;
 
+highlightedEntries:
+SELECT
+  e._id AS _id,
+  e.collection_id AS collection_id,
+  e.name AS name,
+  e.note AS note,
+  e.start_sura AS start_sura,
+  e.start_ayah AS start_ayah,
+  e.end_sura AS end_sura,
+  e.end_ayah AS end_ayah,
+  e.position AS position,
+  e.created_at AS created_at,
+  c.color AS color
+FROM collection_entries e
+INNER JOIN collections c ON c._id = e.collection_id
+WHERE c.color != '' AND c.show_on_page = 1
+ORDER BY e.created_at ASC, e._id ASC;
+
 collectionIdsContainingAyah:
 SELECT DISTINCT collection_id
 FROM collection_entries
@@ -61,12 +105,17 @@ WHERE (start_sura < :sura OR (start_sura = :sura AND start_ayah <= :ayah))
   AND (end_sura > :sura OR (end_sura = :sura AND end_ayah >= :ayah));
 
 insertCollection:
-INSERT INTO collections(name, created_at, updated_at)
-VALUES (?, ?, ?);
+INSERT INTO collections(name, note, color, show_on_page, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?);
 
 renameCollection:
 UPDATE collections
 SET name = ?, updated_at = ?
+WHERE _id = ?;
+
+updateCollection:
+UPDATE collections
+SET name = ?, note = ?, color = ?, show_on_page = ?, updated_at = ?
 WHERE _id = ?;
 
 deleteCollection:
@@ -84,6 +133,7 @@ insertEntry:
 INSERT INTO collection_entries(
   collection_id,
   name,
+  note,
   start_sura,
   start_ayah,
   end_sura,
@@ -91,7 +141,7 @@ INSERT INTO collection_entries(
   position,
   created_at
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 shiftPositionsFrom:
 UPDATE collection_entries
@@ -101,9 +151,12 @@ WHERE collection_id = ? AND position >= ?;
 renameEntry:
 UPDATE collection_entries SET name = ? WHERE _id = ?;
 
+updateEntryDetails:
+UPDATE collection_entries SET name = ?, note = ? WHERE _id = ?;
+
 updateEntryRange:
 UPDATE collection_entries
-SET name = ?, start_sura = ?, start_ayah = ?, end_sura = ?, end_ayah = ?
+SET name = ?, note = ?, start_sura = ?, start_ayah = ?, end_sura = ?, end_ayah = ?
 WHERE _id = ?;
 
 deleteEntry:

@@ -1,0 +1,51 @@
+CREATE TABLE memorized_pages (
+  page INTEGER PRIMARY KEY NOT NULL,
+  status TEXT NOT NULL,
+  strength INTEGER NOT NULL DEFAULT 2,
+  review_count INTEGER NOT NULL DEFAULT 0,
+  last_reviewed_at INTEGER NOT NULL,
+  next_review_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX memorized_pages_next_review
+  ON memorized_pages(status, next_review_at);
+
+allMemorizedPages:
+SELECT
+  page,
+  status,
+  strength,
+  review_count,
+  last_reviewed_at,
+  next_review_at,
+  updated_at
+FROM memorized_pages
+ORDER BY page ASC;
+
+memorizedPageByNumber:
+SELECT
+  page,
+  status,
+  strength,
+  review_count,
+  last_reviewed_at,
+  next_review_at,
+  updated_at
+FROM memorized_pages
+WHERE page = ?;
+
+upsertMemorizedPage:
+INSERT OR REPLACE INTO memorized_pages(
+  page,
+  status,
+  strength,
+  review_count,
+  last_reviewed_at,
+  next_review_at,
+  updated_at
+)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+deleteMemorizedPage:
+DELETE FROM memorized_pages WHERE page = ?;

@@ -19,6 +19,18 @@ import com.quran.page.common.data.coordinates.PageGlyphsCoords
 object HafizRevealBounds {
 
   /**
+   * Returns true when [wordCoordinates] contains genuine per-word rows (multiple rows sharing a
+   * line within an ayah, as in Classic Madani) rather than line-level rows (at most one row per
+   * line per ayah, as in some experimental mushaf databases such as Shemerly or Tajweed).
+   */
+  internal fun hasWordLevelRows(wordCoordinates: Map<String, List<AyahBounds>>): Boolean {
+    return wordCoordinates.values.any { rows ->
+      val seenLines = HashSet<Int>(rows.size)
+      rows.any { !seenLines.add(it.line) }
+    }
+  }
+
+  /**
    * Number of revealable words in the ayah, or 0 when there is no word data.
    *
    * When [showAyahNumber] is true the ayah number marker is left visible, so it does not count
@@ -32,6 +44,9 @@ object HafizRevealBounds {
     val glyphWords = glyphWords(coordinates.glyphCoordinates, ayah)
     if (glyphWords.isNotEmpty()) {
       return glyphWords.size
+    }
+    if (!hasWordLevelRows(coordinates.wordCoordinates)) {
+      return 0
     }
     val rows = coordinates.wordCoordinates[key(ayah)] ?: return 0
     return if (showAyahNumber && rows.isNotEmpty()) rows.size - 1 else rows.size
@@ -54,7 +69,11 @@ object HafizRevealBounds {
       return glyphCoveredBounds(glyphs, ayah, revealedWords, showAyahNumber)
     }
 
-    val rows = coordinates.wordCoordinates[key(ayah)]
+    val rows = if (hasWordLevelRows(coordinates.wordCoordinates)) {
+      coordinates.wordCoordinates[key(ayah)]
+    } else {
+      null
+    }
     if (!rows.isNullOrEmpty()) {
       return wordCoveredBounds(coordinates, ayah, rows, revealedWords, showAyahNumber)
     }

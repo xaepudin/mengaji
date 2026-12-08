@@ -34,6 +34,39 @@
         android:orientation="horizontal">
 
       <TextView
+          android:id="@+id/chip_reading_play"
+          android:layout_width="wrap_content"
+          android:layout_height="34dp"
+          android:layout_marginEnd="8dp"
+          android:background="@drawable/chip_unselected_background"
+          android:clickable="true"
+          android:drawablePadding="4dp"
+          android:focusable="true"
+          android:gravity="center"
+          android:paddingStart="10dp"
+          android:paddingEnd="12dp"
+          android:text="@string/collection_reading_play"
+          android:textColor="@color/text_primary"
+          android:textSize="13sp"
+          android:textStyle="bold" />
+
+      <TextView
+          android:id="@+id/chip_reading_hifz"
+          android:layout_width="wrap_content"
+          android:layout_height="34dp"
+          android:layout_marginEnd="8dp"
+          android:background="@drawable/chip_unselected_background"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:paddingStart="12dp"
+          android:paddingEnd="12dp"
+          android:text="@string/collection_reading_hifz"
+          android:textColor="@color/text_primary"
+          android:textSize="13sp"
+          android:textStyle="bold" />
+
+      <TextView
           android:id="@+id/chip_reading_mode"
           android:layout_width="wrap_content"
           android:layout_height="34dp"
@@ -115,6 +148,89 @@
 
   </HorizontalScrollView>
 
+  <LinearLayout
+      android:id="@+id/reading_hifz_bar"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:background="@color/surface"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="14dp"
+      android:paddingTop="6dp"
+      android:paddingEnd="14dp"
+      android:paddingBottom="6dp"
+      android:visibility="gone">
+
+    <TextView
+        android:id="@+id/hifz_progress_text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textColor="@color/sura_details_color"
+        android:textSize="12.5sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/chip_hifz_first_word"
+        android:layout_width="wrap_content"
+        android:layout_height="30dp"
+        android:layout_marginEnd="6dp"
+        android:background="@drawable/chip_unselected_background"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:text="@string/collection_reading_hifz_first_word"
+        android:textColor="@color/text_primary"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/chip_hifz_reveal_all"
+        android:layout_width="wrap_content"
+        android:layout_height="30dp"
+        android:layout_marginEnd="6dp"
+        android:background="@drawable/chip_unselected_background"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:text="@string/collection_reading_hifz_reveal_all"
+        android:textColor="@color/text_primary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/chip_hifz_hide_all"
+        android:layout_width="wrap_content"
+        android:layout_height="30dp"
+        android:background="@drawable/chip_unselected_background"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:text="@string/collection_reading_hifz_hide_all"
+        android:textColor="@color/text_primary"
+        android:textSize="12sp" />
+
+  </LinearLayout>
+
+  <TextView
+      android:id="@+id/reading_collection_note"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:background="@color/surface"
+      android:paddingStart="16dp"
+      android:paddingTop="8dp"
+      android:paddingEnd="16dp"
+      android:paddingBottom="6dp"
+      android:textColor="@color/sura_details_color"
+      android:textSize="13sp"
+      android:textStyle="italic"
+      android:visibility="gone" />
+
   <View
       android:layout_width="match_parent"
       android:layout_height="1dp"
@@ -169,5 +285,128 @@
     </LinearLayout>
 
   </FrameLayout>
+
+  <LinearLayout
+      android:id="@+id/collection_audio_bar"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:background="@color/toolbar"
+      android:elevation="6dp"
+      android:orientation="vertical"
+      android:visibility="gone">
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/card_stroke_color" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="2dp">
+
+      <LinearLayout
+          android:id="@+id/audio_qari_container"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:background="?attr/selectableItemBackground"
+          android:clickable="true"
+          android:focusable="true"
+          android:orientation="vertical"
+          android:paddingVertical="2dp">
+
+        <TextView
+            android:id="@+id/audio_now_playing_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/text_primary"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/audio_now_playing_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/sura_details_color"
+            android:textSize="12sp" />
+
+      </LinearLayout>
+
+      <ProgressBar
+          android:id="@+id/audio_loading_spinner"
+          style="?android:attr/progressBarStyleSmall"
+          android:layout_width="22dp"
+          android:layout_height="22dp"
+          android:layout_marginEnd="6dp"
+          android:visibility="gone" />
+
+      <ImageButton
+          android:id="@+id/audio_btn_repeat"
+          android:layout_width="38dp"
+          android:layout_height="38dp"
+          android:background="?attr/selectableItemBackgroundBorderless"
+          android:contentDescription="@string/collection_reading_audio_repeat_entry"
+          android:padding="7dp"
+          android:scaleType="centerInside"
+          android:src="@drawable/ic_repeat_24"
+          app:tint="@color/sura_details_color" />
+
+      <ImageButton
+          android:id="@+id/audio_btn_prev"
+          android:layout_width="38dp"
+          android:layout_height="38dp"
+          android:background="?attr/selectableItemBackgroundBorderless"
+          android:contentDescription="@string/collection_reading_audio_prev"
+          android:padding="7dp"
+          android:scaleType="centerInside"
+          android:src="@drawable/ic_skip_previous_24"
+          app:tint="@color/text_primary" />
+
+      <ImageButton
+          android:id="@+id/audio_btn_play_pause"
+          android:layout_width="42dp"
+          android:layout_height="42dp"
+          android:background="?attr/selectableItemBackgroundBorderless"
+          android:contentDescription="@string/collection_reading_audio_play_pause"
+          android:padding="8dp"
+          android:scaleType="centerInside"
+          android:src="@drawable/ic_play_arrow_24"
+          app:tint="?attr/colorAccent" />
+
+      <ImageButton
+          android:id="@+id/audio_btn_next"
+          android:layout_width="38dp"
+          android:layout_height="38dp"
+          android:background="?attr/selectableItemBackgroundBorderless"
+          android:contentDescription="@string/collection_reading_audio_next"
+          android:padding="7dp"
+          android:scaleType="centerInside"
+          android:src="@drawable/ic_skip_next_24"
+          app:tint="@color/text_primary" />
+
+      <ImageButton
+          android:id="@+id/audio_btn_stop"
+          android:layout_width="38dp"
+          android:layout_height="38dp"
+          android:background="?attr/selectableItemBackgroundBorderless"
+          android:contentDescription="@string/collection_reading_audio_stop"
+          android:padding="7dp"
+          android:scaleType="centerInside"
+          android:src="@drawable/ic_stop_24"
+          app:tint="@color/sura_details_color" />
+
+    </LinearLayout>
+
+  </LinearLayout>
 
 </LinearLayout>

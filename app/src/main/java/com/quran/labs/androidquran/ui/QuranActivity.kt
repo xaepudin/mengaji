@@ -27,6 +27,7 @@ import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentPagerAdapter
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager.widget.ViewPager
+import com.quran.data.core.QuranInfo
 import com.quran.data.dao.RecentPagesDao
 import com.quran.data.model.Page
 import com.quran.data.model.SuraAyah
@@ -38,21 +39,26 @@ import com.quran.labs.androidquran.R
 import com.quran.labs.androidquran.ShortcutsActivity
 import com.quran.labs.androidquran.ayahsearch.AyahSearchActivity
 import com.quran.labs.androidquran.data.Constants
+import com.quran.labs.androidquran.data.QuranDisplayData
 import com.quran.labs.androidquran.feature.reading.model.LatestPageTracker
+import com.quran.labs.androidquran.model.collection.UnifiedCollectionMigrator
 import com.quran.labs.androidquran.presenter.data.QuranIndexEventLogger
 import com.quran.labs.androidquran.presenter.translation.TranslationManagerPresenter
 import com.quran.labs.androidquran.service.AudioService
 import com.quran.labs.androidquran.ui.fragment.AddTagDialog
 import com.quran.labs.androidquran.ui.fragment.AddTagDialog.Companion.newInstance
 import com.quran.labs.androidquran.ui.fragment.BookmarksFragment
+import com.quran.labs.androidquran.ui.fragment.HifzFragment
 import com.quran.labs.androidquran.ui.fragment.JumpFragment
 import com.quran.labs.androidquran.ui.fragment.JuzListFragment
 import com.quran.labs.androidquran.ui.fragment.SuraListFragment
 import com.quran.labs.androidquran.ui.fragment.TagBookmarkDialog
 import com.quran.labs.androidquran.ui.fragment.TagBookmarkDialog.OnBookmarkTagsUpdateListener
+import com.quran.labs.androidquran.ui.hafiz.HifzTrackerActivity
 import com.quran.labs.androidquran.ui.helpers.JumpDestination
 import com.quran.labs.androidquran.ui.helpers.QuranNavigator
 import com.quran.labs.androidquran.ui.helpers.QuranRow
+import com.quran.labs.androidquran.ui.helpers.RecentPagesDialog
 import com.quran.labs.androidquran.util.AudioUtils
 import com.quran.labs.androidquran.util.QuranSettings
 import com.quran.labs.androidquran.util.QuranUtils
@@ -91,6 +97,8 @@ class QuranActivity : AppCompatActivity(),
   private var upgradeDialog: AlertDialog? = null
   private var showedTranslationUpgradeDialog = false
   private var isRtl = false
+  private var showJuzTab = true
+  private var activeTabs: List<Int> = emptyList()
   private var isPaused = false
   private var supportActionMode: ActionMode? = null
   private val compositeDisposable = CompositeDisposable()
@@ -131,6 +139,12 @@ class QuranActivity : AppCompatActivity(),
   lateinit var quranIndexEventLogger: QuranIndexEventLogger
   @Inject
   lateinit var extraScreens: Set<@JvmSuppressWildcards ExtraScreenProvider>
+  @Inject
+  lateinit var quranInfo: QuranInfo
+  @Inject
+  lateinit var quranDisplayData: QuranDisplayData
+  @Inject
+  lateinit var unifiedCollectionMigrator: UnifiedCollectionMigrator
 
   private var jumpToPageOnResume: Int? = null
 
@@ -148,6 +162,8 @@ class QuranActivity : AppCompatActivity(),
     registerBackPressedCallbacks()
     setContentView(R.layout.quran_index)
     isRtl = isRtl()
+    showJuzTab = settings.isShowJuzTab
+    activeTabs = buildActiveTabs(isRtl, showJuzTab)
 
     val root = findViewById<ViewGroup>(R.id.root)
     ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
@@ -172,13 +188,17 @@ class QuranActivity : AppCompatActivity(),
     ab?.setTitle(R.string.app_name)
 
     val pager = findViewById<ViewPager>(R.id.index_pager)
-    pager.offscreenPageLimit = 2
+    pager.offscreenPageLimit = (activeTabs.size - 1).coerceAtLeast(1)
     val pagerAdapter = PagerAdapter(supportFragmentManager)
     pager.adapter = pagerAdapter
     val indicator = findViewById<SlidingTabLayout>(R.id.indicator)
     indicator.setViewPager(pager)
-    jumpToPageOnResume = if (isRtl) {
-      TITLES.size - 1
+    val requestedTab = intent?.getIntExtra(EXTRA_INITIAL_TAB, -1) ?: -1
+    val requestedIndex = activeTabs.indexOf(requestedTab)
+    jumpToPageOnResume = if (requestedIndex >= 0) {
+      requestedIndex
+    } else if (isRtl) {
+      activeTabs.lastIndex
     } else {
       0
     }
@@ -201,16 +221,32 @@ class QuranActivity : AppCompatActivity(),
       }
       if (ShortcutsActivity.ACTION_JUMP_TO_LATEST == intent.action) {
         jumpToLastPage()
+      } else if (ShortcutsActivity.ACTION_HIFZ_MODE == intent.action) {
+        jumpToLastPage(enableHifzMode = true)
       }
+    }
+    lifecycleScope.launch {
+      unifiedCollectionMigrator.migrateIfNeeded()
     }
     updateTranslationsListAsNeeded()
     quranIndexEventLogger.logAnalytics()
   }
 
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    val requestedTab = intent.getIntExtra(EXTRA_INITIAL_TAB, -1)
+    val targetPos = activeTabs.indexOf(requestedTab)
+    if (targetPos >= 0) {
+      findViewById<ViewPager>(R.id.index_pager)?.currentItem = targetPos
+    }
+  }
+
   public override fun onResume() {
     super.onResume()
     val isRtl = isRtl()
-    if (isRtl != this.isRtl) {
+    val currentShowJuzTab = settings.isShowJuzTab
+    if (isRtl != this.isRtl || currentShowJuzTab != this.showJuzTab) {
       val i = intent
       finish()
       startActivity(i)
@@ -311,8 +347,23 @@ class QuranActivity : AppCompatActivity(),
       R.id.last_page -> {
         jumpToLastPage()
       }
+      R.id.recent_pages -> {
+        RecentPagesDialog.show(
+          activity = this,
+          recentPagesDao = recentPagesDao,
+          quranInfo = quranInfo,
+          quranDisplayData = quranDisplayData,
+          onPageSelected = { page -> jumpTo(page) }
+        )
+      }
       R.id.search -> {
         startActivity(Intent(this, AyahSearchActivity::class.java))
+      }
+      R.id.hifz_tracker -> {
+        val targetPos = activeTabs.indexOf(HIFZ_LIST)
+        if (targetPos >= 0) {
+          findViewById<ViewPager>(R.id.index_pager).currentItem = targetPos
+        }
       }
       R.id.help -> {
         startActivity(Intent(this, HelpActivity::class.java))
@@ -379,12 +430,15 @@ class QuranActivity : AppCompatActivity(),
     super.onSaveInstanceState(outState)
   }
 
-  private fun jumpToLastPage() {
+  private fun jumpToLastPage(enableHifzMode: Boolean = false) {
     lifecycleScope.launch {
       val recentPage = latestPage()
-      jumpTo(
-        if (recentPage == Constants.NO_PAGE) 1 else recentPage
-      )
+      val targetPage = if (recentPage == Constants.NO_PAGE) 1 else recentPage
+      if (enableHifzMode) {
+        quranNavigator.jumpTo(Page(targetPage), showTranslation = false, enableHifzMode = true)
+      } else {
+        jumpTo(targetPage)
+      }
     }
   }
 
@@ -496,53 +550,56 @@ class QuranActivity : AppCompatActivity(),
   private inner class PagerAdapter(fm: FragmentManager) :
       FragmentPagerAdapter(fm) {
 
-    override fun getCount() = 3
+    override fun getCount() = activeTabs.size
 
     override fun getItem(position: Int): Fragment {
-      var pos = position
-      if (isRtl) {
-        pos = abs(position - 2)
-      }
-      return when (pos) {
+      return when (activeTabs[position]) {
         SURA_LIST -> SuraListFragment.newInstance()
         JUZ2_LIST -> JuzListFragment.newInstance()
         BOOKMARKS_LIST -> BookmarksFragment.newInstance()
+        HIFZ_LIST -> HifzFragment.newInstance()
         else -> BookmarksFragment.newInstance()
       }
     }
 
-    override fun getItemId(position: Int): Long {
-      val pos = if (isRtl) abs(position - 2) else position
-      return when (pos) {
-        SURA_LIST -> SURA_LIST.toLong()
-        JUZ2_LIST -> JUZ2_LIST.toLong()
-        BOOKMARKS_LIST -> BOOKMARKS_LIST.toLong()
-        else -> BOOKMARKS_LIST.toLong()
-      }
-    }
+    override fun getItemId(position: Int): Long = activeTabs[position].toLong()
 
     override fun getPageTitle(position: Int): CharSequence {
-      val resId = if (isRtl) ARABIC_TITLES[position] else TITLES[position]
+      val resId = when (activeTabs[position]) {
+        SURA_LIST -> R.string.quran_sura
+        JUZ2_LIST -> R.string.quran_juz2
+        BOOKMARKS_LIST -> R.string.menu_bookmarks
+        HIFZ_LIST -> R.string.tab_hifz
+        else -> R.string.menu_bookmarks
+      }
       return getString(resId)
     }
   }
 
+  private fun buildActiveTabs(rtl: Boolean, includeJuz: Boolean): List<Int> {
+    val base = buildList {
+      add(SURA_LIST)
+      if (includeJuz) add(JUZ2_LIST)
+      add(BOOKMARKS_LIST)
+      add(HIFZ_LIST)
+    }
+    return if (rtl) base.reversed() else base
+  }
+
   companion object {
-    private val TITLES = intArrayOf(
-        R.string.quran_sura,
-        R.string.quran_juz2,
-        R.string.menu_bookmarks
-    )
-    private val ARABIC_TITLES = intArrayOf(
-        R.string.menu_bookmarks,
-        R.string.quran_juz2,
-        R.string.quran_sura
-    )
     const val EXTRA_SHOW_TRANSLATION_UPGRADE = "transUp"
+    const val EXTRA_INITIAL_TAB = "initial_tab"
     private const val SI_SHOWED_UPGRADE_DIALOG = "si_showed_dialog"
     private const val SURA_LIST = 0
     private const val JUZ2_LIST = 1
     private const val BOOKMARKS_LIST = 2
+    const val HIFZ_LIST = 3
     private var updatedTranslations = false
+
+    fun openHifzTabIntent(context: Context): Intent =
+      Intent(context, QuranActivity::class.java).apply {
+        putExtra(EXTRA_INITIAL_TAB, HIFZ_LIST)
+        addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      }
   }
 }

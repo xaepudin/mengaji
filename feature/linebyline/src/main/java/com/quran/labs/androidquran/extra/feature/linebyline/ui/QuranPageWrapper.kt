@@ -25,6 +25,7 @@ fun QuranPageWrapper(
   suraHeaderBitmap: ImageBitmap,
   ayahNumberFormatter: NumberFormat,
   onClick: () -> Unit,
+  onTap: (Float, Float) -> Unit,
   onPagePositioned: (Float, Float, Int, Int) -> Unit,
   onSelectionStart: (Float, Float) -> Unit,
   onSelectionModified: (Float, Float) -> Unit,
@@ -202,6 +203,7 @@ fun QuranPageWrapper(
       )
     },
     onPagePositioned,
+    onTap,
     onSelectionStart,
     onSelectionModified,
     onSelectionEnd,

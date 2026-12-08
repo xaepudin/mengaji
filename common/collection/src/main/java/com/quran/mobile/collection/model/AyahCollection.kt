@@ -1,15 +1,19 @@
 package com.quran.mobile.collection.model
 
 import com.quran.data.model.SuraAyah
+import com.quran.data.model.highlight.HighlightColor
 
 /**
- * A user-created collection of ayah ranges. Collections are local to the device and are shown as
- * a first-class tab alongside Surahs, Juz', and Bookmarks.
+ * A user-created collection of ayah ranges. Collections unify named lists, tags, and optional
+ * mushaf page highlights when [color] is set and [showOnPage] is enabled.
  */
 data class AyahCollection(
   val id: Long,
   val name: String,
-  val entryCount: Int
+  val entryCount: Int,
+  val note: String = "",
+  val color: HighlightColor? = null,
+  val showOnPage: Boolean = false
 )
 
 /**
@@ -24,7 +28,8 @@ data class AyahCollectionEntry(
   val startAyah: Int,
   val endSura: Int,
   val endAyah: Int,
-  val position: Int
+  val position: Int,
+  val note: String = ""
 ) {
   val start: SuraAyah
     get() = SuraAyah(startSura, startAyah)
@@ -32,3 +37,10 @@ data class AyahCollectionEntry(
   val end: SuraAyah
     get() = SuraAyah(endSura, endAyah)
 }
+
+/** A collection entry belonging to a colored collection configured to highlight on the mushaf page. */
+data class HighlightedCollectionEntry(
+  val entry: AyahCollectionEntry,
+  val color: HighlightColor,
+  val createdAtMillis: Long
+)

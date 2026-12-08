@@ -33,10 +33,36 @@ class QuranNavigator @Inject constructor(
     location: JumpLocation,
     bookmarkType: ReadingBookmarkType? = null,
     showTranslation: Boolean? = null,
-    intentFlags: Int = 0
+    intentFlags: Int = 0,
+    enableHifzMode: Boolean = false
   ) {
-    val intent = intentFor(location, showTranslation).addFlags(intentFlags)
+    val intent = intentFor(location, showTranslation).apply {
+      addFlags(intentFlags)
+      if (enableHifzMode) {
+        putExtra(PagerActivity.EXTRA_START_HIFZ_MODE, true)
+      }
+    }
     suggestedReadingBookmark.onJump(location, bookmarkType)
+    if (context is PagerActivity) {
+      context.onNewIntent(intent)
+    } else {
+      context.startActivity(intent)
+    }
+  }
+
+  fun jumpToHifzPractice(
+    start: SuraAyah,
+    end: SuraAyah,
+    startPage: Int
+  ) {
+    val intent = intentFor(Page(startPage), showTranslation = false).apply {
+      putExtra(PagerActivity.EXTRA_START_HIFZ_MODE, true)
+      putExtra(PagerActivity.EXTRA_HIFZ_SCOPE_START_SURA, start.sura)
+      putExtra(PagerActivity.EXTRA_HIFZ_SCOPE_START_AYAH, start.ayah)
+      putExtra(PagerActivity.EXTRA_HIFZ_SCOPE_END_SURA, end.sura)
+      putExtra(PagerActivity.EXTRA_HIFZ_SCOPE_END_AYAH, end.ayah)
+    }
+    suggestedReadingBookmark.onJump(Page(startPage), null)
     if (context is PagerActivity) {
       context.onNewIntent(intent)
     } else {

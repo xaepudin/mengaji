@@ -26,8 +26,10 @@ import com.google.android.material.snackbar.Snackbar
 import com.quran.labs.androidquran.QuranApplication
 import com.quran.labs.androidquran.R
 import com.quran.data.dao.BookmarkSortOrder
+import com.quran.labs.androidquran.common.ui.core.HighlightColors
 import com.quran.labs.androidquran.common.ui.core.QuranTheme
 import com.quran.labs.androidquran.dao.bookmark.BookmarkRawResult
+import com.quran.labs.androidquran.model.collection.UnifiedCollectionMigrator
 import com.quran.labs.androidquran.presenter.bookmark.BookmarkPresenter
 import com.quran.labs.androidquran.presenter.bookmark.BookmarksContextualModePresenter
 import com.quran.labs.androidquran.ui.BookmarkListActivity
@@ -72,6 +74,9 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
 
   @Inject
   lateinit var collectionDao: AyahCollectionDao
+
+  @Inject
+  lateinit var unifiedCollectionMigrator: UnifiedCollectionMigrator
 
   @Inject
   lateinit var quranSettings: QuranSettings
@@ -154,6 +159,10 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
     collectionsCollapsed = quranSettings.areCollectionsCollapsed()
 
     viewLifecycleOwner.lifecycleScope.launch {
+      unifiedCollectionMigrator.migrateIfNeeded()
+    }
+
+    viewLifecycleOwner.lifecycleScope.launch {
       viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
         collectionDao.collectionsFlow().collect { collections ->
           this@BookmarksFragment.collections = collections
@@ -207,28 +216,10 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
     super.onCreateOptionsMenu(menu, inflater)
     val sortItem = menu.findItem(R.id.sort)
     if (sortItem != null) {
-      sortItem.isVisible = true
-      sortItem.isEnabled = true
-
-      val bookmarkPresenter = bookmarkPresenter
-      if (BookmarkSortOrder.SORT_DATE_ADDED == bookmarkPresenter.getSortOrder()) {
-        val sortByDate = menu.findItem(R.id.sort_date)
-        sortByDate.isChecked = true
-      } else {
-        val sortByLocation = menu.findItem(R.id.sort_location)
-        sortByLocation.isChecked = true
-      }
-
-      val groupByTags = menu.findItem(R.id.group_by_tags)
-      groupByTags.isVisible = false
-      groupByTags.isEnabled = true
-      groupByTags.isChecked = bookmarkPresenter.isGroupedByTags
-
-      val showRecents = menu.findItem(R.id.show_recents)
-      showRecents.isChecked = bookmarkPresenter.isShowingRecents
-
-      val showDates = menu.findItem(R.id.show_date)
-      showDates.isChecked = bookmarkPresenter.isDateShowing
+      // Saved tab now contains Reading Bookmarks and unified Collections only;
+      // Recent Pages live in their own History modal.
+      sortItem.isVisible = false
+      sortItem.isEnabled = false
     }
   }
 
@@ -283,16 +274,10 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
       }
       bookmarksAdapter.setShowTags(false)
       bookmarksAdapter.setShowDate(bookmarkPresenter.isDateShowing)
-      val ayahsHeader = requireContext().getString(R.string.ayahs)
-      val tagsIndex = items.rows.indexOfFirst { row -> row.rowType == QuranRow.TAGS_HEADER }
-      val rows = items.rows.filterIndexed { index, row ->
-        if (tagsIndex >= 0 && index >= tagsIndex) {
-          true
-        } else {
-          row.rowType != QuranRow.AYAH_BOOKMARK &&
-            row.rowType != QuranRow.HIGHLIGHTED_AYAH &&
-            !(row.rowType == QuranRow.HEADER && row.text == ayahsHeader)
-        }
+      // Keep only Reading Bookmarks here; Recent Pages moved to History and
+      // Highlights/Tags are unified into Collections.
+      val rows = items.rows.filter { row ->
+        row.isReadingBookmarksHeader || row.isReadingBookmark
       }
       baseRows = rows.toTypedArray()
       tagMap = items.tagMap
@@ -358,9 +343,9 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
 
   override fun onLongClick(row: QuranRow, position: Int): Boolean {
     if (row.isCollection) {
-      showCollectionOptions(
-        AyahCollection(row.collectionId, row.text, row.itemCount ?: 0)
-      )
+      val resolved = collections.firstOrNull { it.id == row.collectionId }
+        ?: AyahCollection(row.collectionId, row.text, row.itemCount ?: 0, row.metadata.orEmpty())
+      showCollectionOptions(resolved)
       return true
     }
     if (isValidSelection(row)) {
@@ -396,12 +381,16 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
     )
     if (!collectionsCollapsed) {
       val collectionRows = collections.map { collection ->
-        QuranRow.Builder()
+        val builder = QuranRow.Builder()
           .withType(QuranRow.COLLECTION)
           .withText(collection.name)
+          .withMetadata(collection.note.takeIf { it.isNotBlank() })
           .withItemCount(collection.entryCount)
           .withCollectionId(collection.id)
-          .build()
+        collection.color?.let { color ->
+          builder.withImageOverlayColorResource(HighlightColors[color].colorResourceId)
+        }
+        builder.build()
       }
       merged.addAll(insertAt + 1, collectionRows)
     }
@@ -410,33 +399,28 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
   }
 
   private fun showCollectionOptions(collection: AyahCollection) {
-    val items = if (collection.entryCount > 0) {
-      arrayOf(
-        getString(R.string.collection_read),
-        getString(R.string.collection_rename),
-        getString(R.string.collection_delete)
-      )
-    } else {
-      arrayOf(
-        getString(R.string.collection_rename),
-        getString(R.string.collection_delete)
-      )
+    val actions = mutableListOf<Pair<String, () -> Unit>>()
+    if (collection.entryCount > 0) {
+      actions += getString(R.string.collection_read) to {
+        startActivity(CollectionReadingActivity.intent(requireContext(), collection.id))
+      }
+      actions += getString(R.string.collection_pin_shortcut) to {
+        com.quran.labs.androidquran.ui.collection.CollectionShortcuts.pinToHomeScreen(
+          requireContext(),
+          collection
+        )
+      }
+    }
+    actions += getString(R.string.collection_edit) to {
+      CollectionDialogs.showRenameCollection(requireActivity(), collectionDao, collection)
+    }
+    actions += getString(R.string.collection_delete) to {
+      CollectionDialogs.showDeleteCollection(requireActivity(), collectionDao, collection)
     }
     AlertDialog.Builder(requireContext())
       .setTitle(collection.name)
-      .setItems(items) { _, which ->
-        if (collection.entryCount > 0) {
-          when (which) {
-            0 -> startActivity(CollectionReadingActivity.intent(requireContext(), collection.id))
-            1 -> CollectionDialogs.showRenameCollection(requireActivity(), collectionDao, collection)
-            else -> CollectionDialogs.showDeleteCollection(requireActivity(), collectionDao, collection)
-          }
-        } else {
-          when (which) {
-            0 -> CollectionDialogs.showRenameCollection(requireActivity(), collectionDao, collection)
-            else -> CollectionDialogs.showDeleteCollection(requireActivity(), collectionDao, collection)
-          }
-        }
+      .setItems(actions.map { it.first }.toTypedArray()) { _, which ->
+        actions.getOrNull(which)?.second?.invoke()
       }
       .show()
   }

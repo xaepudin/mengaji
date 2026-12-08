@@ -32,4 +32,25 @@
 
   </com.google.android.material.textfield.TextInputLayout>
 
+  <com.google.android.material.textfield.TextInputLayout
+      android:id="@+id/note_input_layout"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:hint="@string/collection_entry_note_hint"
+      android:paddingStart="24dp"
+      android:paddingTop="8dp"
+      android:paddingEnd="24dp"
+      android:paddingBottom="4dp">
+
+    <com.google.android.material.textfield.TextInputEditText
+        android:id="@+id/note_input"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="top|start"
+        android:inputType="textCapSentences|textMultiLine"
+        android:maxLength="240"
+        android:maxLines="3" />
+
+  </com.google.android.material.textfield.TextInputLayout>
+
 </LinearLayout>

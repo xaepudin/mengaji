@@ -59,6 +59,14 @@
         android:summary="@string/prefs_sura_translated_name_summary"
         android:title="@string/prefs_sura_translated_name_title"
         app:iconSpaceReserved="false"/>
+
+    <CheckBoxPreference
+        android:defaultValue="true"
+        android:key="@string/prefs_show_juz_tab"
+        android:persistent="true"
+        android:summary="@string/prefs_show_juz_tab_summary"
+        android:title="@string/prefs_show_juz_tab_title"
+        app:iconSpaceReserved="false"/>
   </PreferenceCategory>
 
   <PreferenceCategory

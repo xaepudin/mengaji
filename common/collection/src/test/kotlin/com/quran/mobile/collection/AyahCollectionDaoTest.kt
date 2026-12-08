@@ -4,6 +4,8 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.google.common.truth.Truth.assertThat
 import com.quran.data.model.SuraAyah
+import com.quran.data.model.highlight.HighlightColor
+import com.quran.mobile.collection.model.HifzPageStatus
 import java.util.Properties
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -139,5 +141,79 @@ class AyahCollectionDaoTest {
     assertThat(dao.entries(collectionId).map { it.name })
       .containsExactly("One", "Two", "Three")
       .inOrder()
+  }
+
+  @Test
+  fun `persists and updates collection and entry notes`() = runBlocking<Unit> {
+    val collectionId = dao.createCollection("Morning Wird", note = "Read after Fajr")
+    val entryId = dao.addEntry(
+      collectionId = collectionId,
+      name = "Al-Ikhlas",
+      start = SuraAyah(112, 1),
+      end = SuraAyah(112, 4),
+      note = "Repeat 3x"
+    )
+
+    assertThat(dao.collection(collectionId)?.note).isEqualTo("Read after Fajr")
+    assertThat(dao.entries(collectionId).single().note).isEqualTo("Repeat 3x")
+
+    dao.updateCollection(collectionId, "Daily Wird", "Morning and evening")
+    dao.updateEntryDetails(entryId, "Ikhlas", "Repeat 3x slowly")
+    assertThat(dao.collection(collectionId)?.note).isEqualTo("Morning and evening")
+    assertThat(dao.entries(collectionId).single().note).isEqualTo("Repeat 3x slowly")
+
+    dao.updateEntryRange(entryId, "Qul", SuraAyah(112, 1), SuraAyah(114, 6), note = "All three")
+    val updated = dao.entries(collectionId).single()
+    assertThat(updated.note).isEqualTo("All three")
+
+    dao.deleteEntry(entryId)
+    dao.restoreEntry(
+      collectionId = collectionId,
+      name = updated.name,
+      start = updated.start,
+      end = updated.end,
+      position = 0,
+      note = updated.note
+    )
+    assertThat(dao.entries(collectionId).single().note).isEqualTo("All three")
+  }
+
+  @Test
+  fun `persists collection colors and streams highlighted entries`() = runBlocking<Unit> {
+    val yellowId = dao.createCollection("Du'a", color = HighlightColor.YELLOW, showOnPage = true)
+    dao.addEntry(yellowId, "Baqarah 201", SuraAyah(2, 201), SuraAyah(2, 201))
+
+    val hiddenBlueId = dao.createCollection("Notes", color = HighlightColor.BLUE, showOnPage = false)
+    dao.addEntry(hiddenBlueId, "Baqarah 255", SuraAyah(2, 255), SuraAyah(2, 255))
+
+    val highlighted = dao.highlightedEntriesFlow().first()
+    assertThat(highlighted).hasSize(1)
+    assertThat(highlighted.single().color).isEqualTo(HighlightColor.YELLOW)
+    assertThat(highlighted.single().entry.start).isEqualTo(SuraAyah(2, 201))
+    assertThat(dao.collectionByColor(HighlightColor.YELLOW)?.id).isEqualTo(yellowId)
+  }
+
+  @Test
+  fun `tracks hifz memorized pages and spaced review intervals`() = runBlocking<Unit> {
+    val hifzDao = HifzProgressDao(CollectionsDatabase(driver))
+    val now = 1_700_000_000_000L
+
+    hifzDao.logReview(page = 1, strength = 3, nowMillis = now)
+    val first = hifzDao.page(1)!!
+    assertThat(first.status).isEqualTo(HifzPageStatus.MEMORIZED)
+    assertThat(first.reviewCount).isEqualTo(1)
+    assertThat(first.isDue(now)).isFalse()
+    assertThat(first.nextReviewAt).isEqualTo(now + 7L * 24 * 60 * 60 * 1000)
+
+    hifzDao.logReview(page = 1, strength = 1, nowMillis = now)
+    val weak = hifzDao.page(1)!!
+    assertThat(weak.reviewCount).isEqualTo(2)
+    assertThat(weak.nextReviewAt).isEqualTo(now + 1L * 24 * 60 * 60 * 1000)
+
+    hifzDao.markPages(listOf(2, 3, 4), HifzPageStatus.LEARNING, nowMillis = now)
+    assertThat(hifzDao.pages()).hasSize(4)
+
+    hifzDao.clearPages(listOf(2, 3))
+    assertThat(hifzDao.pages().map { it.page }).containsExactly(1, 4).inOrder()
   }
 }

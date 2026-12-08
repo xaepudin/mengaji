@@ -20,6 +20,7 @@ fun HighlightType.paintColor(isNightMode: Boolean): Color {
       val paletteColor = HighlightColors[color].color
       if (isNightMode) paletteColor.copy(alpha = NightHighlightAlpha) else paletteColor
     }
+    is HighlightType.HifzCover -> Color.Transparent
   }
 }
 

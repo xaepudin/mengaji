@@ -45,10 +45,21 @@
       android:title="@string/menu_jump_last_page"
       app:showAsAction="ifRoom" />
   <item
+      android:id="@+id/recent_pages"
+      android:icon="@drawable/ic_history_24"
+      android:title="@string/recent_pages_title"
+      app:showAsAction="ifRoom" />
+  <item
       android:id="@+id/search"
       android:icon="@drawable/ic_ab_search"
       android:title="@string/menu_search"
       app:showAsAction="always" />
+  <item
+      android:id="@+id/hifz_tracker"
+      android:icon="@drawable/ic_hifz_tracker_24"
+      android:title="@string/hifz_tracker_title"
+      android:visible="false"
+      app:showAsAction="never" />
   <item
       android:id="@+id/jump"
       android:title="@string/menu_jump"
