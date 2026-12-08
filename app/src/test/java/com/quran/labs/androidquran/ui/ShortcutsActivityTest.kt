@@ -57,4 +57,37 @@ class ShortcutsActivityTest {
           IntentMatchers.hasAction(ShortcutsActivity.ACTION_JUMP_TO)))
     }
   }
+
+  @Test
+  fun testSearchShortcutLaunchesQuranDataActivity() {
+    shortcutsActivityIntent.action = ShortcutsActivity.ACTION_SEARCH
+
+    ActivityScenario.launch<ShortcutsActivity>(shortcutsActivityIntent).use {
+      Intents.intended(Matchers.allOf(
+          IntentMatchers.hasComponent(QuranDataActivity::class.java.name),
+          IntentMatchers.hasAction(ShortcutsActivity.ACTION_SEARCH)))
+    }
+  }
+
+  @Test
+  fun testHifzModeShortcutLaunchesQuranDataActivity() {
+    shortcutsActivityIntent.action = ShortcutsActivity.ACTION_HIFZ_MODE
+
+    ActivityScenario.launch<ShortcutsActivity>(shortcutsActivityIntent).use {
+      Intents.intended(Matchers.allOf(
+          IntentMatchers.hasComponent(QuranDataActivity::class.java.name),
+          IntentMatchers.hasAction(ShortcutsActivity.ACTION_HIFZ_MODE)))
+    }
+  }
+
+  @Test
+  fun testCollectionsShortcutLaunchesQuranDataActivity() {
+    shortcutsActivityIntent.action = ShortcutsActivity.ACTION_COLLECTIONS
+
+    ActivityScenario.launch<ShortcutsActivity>(shortcutsActivityIntent).use {
+      Intents.intended(Matchers.allOf(
+          IntentMatchers.hasComponent(QuranDataActivity::class.java.name),
+          IntentMatchers.hasAction(ShortcutsActivity.ACTION_COLLECTIONS)))
+    }
+  }
 }

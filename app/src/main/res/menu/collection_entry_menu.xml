@@ -5,7 +5,7 @@
       android:title="@string/collection_open_in_reader" />
   <item
       android:id="@+id/action_rename_entry"
-      android:title="@string/collection_entry_rename" />
+      android:title="@string/collection_entry_edit" />
   <item
       android:id="@+id/action_edit_entry_range"
       android:title="@string/collection_entry_edit_range" />

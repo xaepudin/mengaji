@@ -46,12 +46,16 @@ open class QuranImagePageLayout(context: Context) : QuranPageLayout(context) {
       quranSettings.pageTextBrightness,
       quranSettings.nightModeBackgroundBrightness
     )
+    imageView.setHafizScope(
+      quranSettings.activeHifzScopeStart,
+      quranSettings.activeHifzScopeEnd
+    )
     imageView.setHafizModeEnabled(
       quranSettings.isHafizModeEnabled,
       HafizModeType.fromKey(quranSettings.hafizModeType) == HafizModeType.PAGE,
       quranSettings.isHafizShowAyahNumbers,
       quranSettings.hafizFirstWordsCount,
-      HafizCoverStyle.fromKey(quranSettings.hafizCoverStyle)
+      HafizCoverStyle.BLANK
     )
   }
 

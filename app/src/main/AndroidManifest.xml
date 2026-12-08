@@ -103,9 +103,17 @@
 
     <activity
         android:name=".ayahsearch.AyahSearchActivity"
+        android:launchMode="singleTop"
         android:theme="@style/QuranToolBarDayNight"
         android:windowSoftInputMode="adjustResize"
-        android:exported="false" />
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.SEARCH"/>
+      </intent-filter>
+      <meta-data
+          android:name="android.app.searchable"
+          android:resource="@xml/searchable"/>
+    </activity>
 
     <activity
         android:name=".ui.collection.CollectionsActivity"
@@ -123,17 +131,15 @@
         android:exported="false" />
 
     <activity
+        android:name=".ui.hafiz.HifzTrackerActivity"
+        android:theme="@style/QuranToolBarDayNight"
+        android:exported="false" />
+
+    <activity
         android:name=".SearchActivity"
         android:launchMode="singleTop"
         android:theme="@style/QuranToolBarDayNight"
-        android:exported="true">
-      <intent-filter>
-        <action android:name="android.intent.action.SEARCH"/>
-      </intent-filter>
-      <meta-data
-          android:name="android.app.searchable"
-          android:resource="@xml/searchable"/>
-    </activity>
+        android:exported="false" />
 
     <activity android:name=".QuranForwarderActivity"
         android:exported="true">
@@ -155,7 +161,7 @@
     <!-- declare the default searchable Activity for the whole app -->
     <meta-data
         android:name="android.app.default_searchable"
-        android:value=".SearchActivity"/>
+        android:value=".ayahsearch.AyahSearchActivity"/>
     <!-- provides search suggestions for verses. -->
     <provider
         android:name=".data.QuranDataProvider"

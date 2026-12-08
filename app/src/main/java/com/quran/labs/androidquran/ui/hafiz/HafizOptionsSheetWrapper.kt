@@ -71,7 +71,6 @@ import androidx.compose.ui.unit.sp
 import com.quran.labs.androidquran.R
 import com.quran.labs.androidquran.common.ui.core.QuranIcons
 import com.quran.labs.androidquran.common.ui.core.QuranTheme
-import com.quran.labs.androidquran.data.HafizCoverStyle
 import com.quran.labs.androidquran.data.HafizModeType
 import com.quran.labs.androidquran.data.HafizRevealStyle
 import com.quran.labs.androidquran.util.QuranSettings
@@ -90,6 +89,7 @@ class HafizOptionsSheetWrapper(
   private val initialShowAudioBar: Boolean,
   private val onToggleAudioBar: (Boolean) -> Unit,
   private val onToggleKeepNavBar: (Boolean) -> Unit,
+  private val onResetBarPosition: () -> Unit = {},
   private val onUpdateSettings: ((QuranSettings) -> Unit) -> Unit,
   private val onDismissed: () -> Unit
 ) : FrameLayout(context) {
@@ -144,12 +144,12 @@ class HafizOptionsSheetWrapper(
     onClose: () -> Unit
   ) {
     var modeType by remember { mutableStateOf(HafizModeType.fromKey(quranSettings.hafizModeType)) }
-    var coverStyle by remember { mutableStateOf(HafizCoverStyle.fromKey(quranSettings.hafizCoverStyle)) }
     var firstWordsCount by remember { mutableIntStateOf(quranSettings.hafizFirstWordsCount) }
     var showAyahNumbers by remember { mutableStateOf(quranSettings.isHafizShowAyahNumbers) }
     var swipeEnabled by remember { mutableStateOf(quranSettings.isHafizSwipeEnabled) }
     var showAudioBar by remember { mutableStateOf(initialShowAudioBar) }
     var keepNavBar by remember { mutableStateOf(quranSettings.isHafizKeepNavigationBarVisible) }
+    var hasCustomBarPos by remember { mutableStateOf(quranSettings.hasCustomHafizBarPosition()) }
     var gesturesExpanded by remember { mutableStateOf(true) }
     var shortPressStyle by remember {
       mutableStateOf(
@@ -258,47 +258,6 @@ class HafizOptionsSheetWrapper(
 
       Spacer(modifier = Modifier.height(14.dp))
 
-      // Visual Cover Appearance cards (Blank Paper vs Subtle Tint)
-      SectionLabel(stringResource(R.string.prefs_hafiz_cover_style_title))
-      Spacer(modifier = Modifier.height(6.dp))
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-      ) {
-        VisualPreviewCard(
-          label = stringResource(R.string.prefs_hafiz_cover_style_blank),
-          selected = coverStyle == HafizCoverStyle.BLANK,
-          onClick = {
-            if (coverStyle != HafizCoverStyle.BLANK) {
-              coverStyle = HafizCoverStyle.BLANK
-              onUpdateSettings { settings ->
-                settings.setHafizCoverStyle(HafizCoverStyle.BLANK.key)
-              }
-            }
-          },
-          modifier = Modifier.weight(1f)
-        ) {
-          CoverMiniPreview(tinted = false, showAyahNumbers = showAyahNumbers, isDark = isDarkPaper)
-        }
-        VisualPreviewCard(
-          label = stringResource(R.string.prefs_hafiz_cover_style_tint),
-          selected = coverStyle == HafizCoverStyle.SUBTLE_TINT,
-          onClick = {
-            if (coverStyle != HafizCoverStyle.SUBTLE_TINT) {
-              coverStyle = HafizCoverStyle.SUBTLE_TINT
-              onUpdateSettings { settings ->
-                settings.setHafizCoverStyle(HafizCoverStyle.SUBTLE_TINT.key)
-              }
-            }
-          },
-          modifier = Modifier.weight(1f)
-        ) {
-          CoverMiniPreview(tinted = true, showAyahNumbers = showAyahNumbers, isDark = isDarkPaper)
-        }
-      }
-
-      Spacer(modifier = Modifier.height(14.dp))
-
       // Compact 1-tap First-Word Hints pill bar
       SectionLabel(stringResource(R.string.hafiz_first_words_stepper_title))
       Spacer(modifier = Modifier.height(6.dp))
@@ -377,6 +336,39 @@ class HafizOptionsSheetWrapper(
           onToggleKeepNavBar(checked)
         }
       )
+
+      Spacer(modifier = Modifier.height(6.dp))
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            text = stringResource(R.string.hafiz_bar_position_title),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+          )
+          Text(
+            text = stringResource(R.string.hafiz_bar_position_drag_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
+        }
+        if (hasCustomBarPos) {
+          Spacer(modifier = Modifier.width(8.dp))
+          FilterChip(
+            selected = false,
+            onClick = {
+              quranSettings.resetHafizBarPosition()
+              hasCustomBarPos = false
+              onResetBarPosition()
+            },
+            label = { Text(stringResource(R.string.hafiz_bar_position_reset)) }
+          )
+        }
+      }
 
       Spacer(modifier = Modifier.height(4.dp))
       HorizontalDivider()
@@ -999,63 +991,6 @@ class HafizOptionsSheetWrapper(
           size = Size(barW, lineH),
           cornerRadius = CornerRadius(lineH / 2, lineH / 2)
         )
-      }
-    }
-  }
-
-  @Composable
-  private fun CoverMiniPreview(
-    tinted: Boolean,
-    showAyahNumbers: Boolean,
-    isDark: Boolean
-  ) {
-    val paperColor = if (isDark) Color(0xFF1F2224) else Color(0xFFFAF7EE)
-    val revealedLine = if (isDark) Color(0xFFDCE2E6) else Color(0xFF33383D)
-    val tintBar = if (isDark) Color(0x2AFFFFFF) else Color(0x1E212529)
-    val markerColor = if (isDark) Color(0x99FFFFFF) else Color(0x8833383D)
-
-    Canvas(modifier = Modifier.fillMaxSize().background(paperColor)) {
-      val padX = size.width * 0.10f
-      val barW = size.width - padX * 2
-      val lineH = size.height * 0.14f
-      val ys = listOf(size.height * 0.18f, size.height * 0.45f, size.height * 0.72f)
-
-      // Top line revealed as context
-      drawRoundRect(
-        color = revealedLine,
-        topLeft = Offset(padX + barW * 0.18f, ys[0]),
-        size = Size(barW * 0.82f, lineH),
-        cornerRadius = CornerRadius(lineH / 2, lineH / 2)
-      )
-
-      // Bottom two lines covered: either subtle tint bars or pure blank paper
-      if (tinted) {
-        drawRoundRect(
-          color = tintBar,
-          topLeft = Offset(padX + barW * 0.18f, ys[1]),
-          size = Size(barW * 0.82f, lineH),
-          cornerRadius = CornerRadius(lineH / 2, lineH / 2)
-        )
-        drawRoundRect(
-          color = tintBar,
-          topLeft = Offset(padX + barW * 0.18f, ys[2]),
-          size = Size(barW * 0.82f, lineH),
-          cornerRadius = CornerRadius(lineH / 2, lineH / 2)
-        )
-      }
-
-      // Ayah number markers on the left (RTL end of ayah)
-      if (showAyahNumbers) {
-        val markerR = lineH * 0.65f
-        val cx = padX + markerR
-        for (y in ys) {
-          drawCircle(
-            color = markerColor,
-            radius = markerR,
-            center = Offset(cx, y + lineH / 2),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f)
-          )
-        }
       }
     }
   }

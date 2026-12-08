@@ -280,12 +280,37 @@ class QuranListAdapter(
   private fun bindCollection(holder: CollectionHolder, pos: Int) {
     val element = elements[pos]
     holder.name.text = element.text
+    val colorRes = element.imageFilterColorResource
+    if (colorRes != null) {
+      val resolved = ContextCompat.getColor(context, colorRes)
+      val opaque = android.graphics.Color.rgb(
+        android.graphics.Color.red(resolved),
+        android.graphics.Color.green(resolved),
+        android.graphics.Color.blue(resolved)
+      )
+      holder.badge.background = android.graphics.drawable.GradientDrawable().apply {
+        shape = android.graphics.drawable.GradientDrawable.OVAL
+        setColor(opaque)
+      }
+      holder.badge.setColorFilter(android.graphics.Color.argb(190, 0, 0, 0))
+    } else {
+      holder.badge.setBackgroundResource(R.drawable.collection_badge_background)
+      holder.badge.setColorFilter(ContextCompat.getColor(context, R.color.accent_navy_gold))
+    }
     val count = element.itemCount ?: 0
     holder.count.text = context.resources.getQuantityString(
       R.plurals.collection_entry_count,
       count,
       count
     )
+    val note = element.metadata
+    if (!note.isNullOrBlank()) {
+      holder.note.visibility = View.VISIBLE
+      holder.note.text = note
+    } else {
+      holder.note.visibility = View.GONE
+      holder.note.text = null
+    }
     if (count > 0) {
       holder.readButton.visibility = View.VISIBLE
       holder.readButton.setOnClickListener { touchListener?.onReadCollection(element.collectionId) }
@@ -412,8 +437,10 @@ class QuranListAdapter(
   }
 
   private inner class CollectionHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+    val badge: ImageView = itemView.findViewById(R.id.collection_badge)
     val name: TextView = itemView.findViewById(R.id.collection_name)
     val count: TextView = itemView.findViewById(R.id.collection_count)
+    val note: TextView = itemView.findViewById(R.id.collection_note)
     val readButton: View = itemView.findViewById(R.id.collection_read_button)
   }
 

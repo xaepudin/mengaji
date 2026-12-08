@@ -32,8 +32,11 @@ import com.quran.mobile.bookmark.importdata.MobileSyncImportReadingBookmark
 import com.quran.mobile.bookmark.importdata.MobileSyncImportResult
 import com.quran.mobile.bookmark.importdata.MobileSyncImporter
 import com.quran.mobile.bookmark.model.ReadingBookmarkPageMapper
+import com.quran.data.model.highlight.HighlightColor
 import com.quran.mobile.collection.AyahCollectionDao
 import com.quran.mobile.collection.CollectionsDatabase
+import com.quran.mobile.collection.HifzProgressDao
+import com.quran.mobile.collection.model.HifzPageStatus
 import com.quran.mobile.bookmark.time.DefaultMobileSyncTimestampProvider
 import io.reactivex.rxjava3.observers.TestObserver
 import app.cash.sqldelight.db.SqlDriver
@@ -68,6 +71,7 @@ class BookmarkImportExportModelTest {
   private lateinit var mobileSyncImporter: FakeMobileSyncImporter
   private lateinit var collectionDriver: SqlDriver
   private lateinit var collectionDao: AyahCollectionDao
+  private lateinit var hifzProgressDao: HifzProgressDao
   private lateinit var bookmarkImportExportModel: BookmarkImportExportModel
 
   @Before
@@ -83,7 +87,9 @@ class BookmarkImportExportModelTest {
       Properties(),
       CollectionsDatabase.Schema
     )
-    collectionDao = AyahCollectionDao(CollectionsDatabase(collectionDriver))
+    val collectionsDb = CollectionsDatabase(collectionDriver)
+    collectionDao = AyahCollectionDao(collectionsDb)
+    hifzProgressDao = HifzProgressDao(collectionsDb)
     clearFileProviderCache()
     val pageMapper = ReadingBookmarkPageMapper(
       settings = settings,
@@ -102,7 +108,8 @@ class BookmarkImportExportModelTest {
         DefaultMobileSyncTimestampProvider()
       ),
       mobileSyncImporter,
-      collectionDao
+      collectionDao,
+      hifzProgressDao
     )
   }
 
@@ -574,8 +581,8 @@ class BookmarkImportExportModelTest {
   @Test
   fun testExportBookmarksCsvIncludesCollections() {
     runBlocking {
-      val id = collectionDao.createCollection("Doa")
-      collectionDao.addEntry(id, "Hafalan", SuraAyah(87, 1), SuraAyah(87, 5))
+      val id = collectionDao.createCollection("Doa", note = "Pagi")
+      collectionDao.addEntry(id, "Hafalan", SuraAyah(87, 1), SuraAyah(87, 5), note = "Baca 3x")
     }
 
     val testObserver = TestObserver<Uri>()
@@ -585,16 +592,22 @@ class BookmarkImportExportModelTest {
     testObserver.assertNoErrors()
     assertThat(csvBackupFile().readText()).isEqualTo(
       "type, sura, ayah, page, timestamp, tags, slot \n" +
-        "collection, name, entry, start_sura, start_ayah, end_sura, end_ayah \n" +
-        "collection, Doa, Hafalan, 87, 1, 87, 5 \n"
+        "collection, name, entry, start_sura, start_ayah, end_sura, end_ayah, collection_note, entry_note \n" +
+        "collection, Doa, Hafalan, 87, 1, 87, 5, Pagi, Baca 3x \n"
     )
   }
 
   @Test
   fun testExportImportRoundTripRestoresCollections() {
     val collectionId = runBlocking {
-      val id = collectionDao.createCollection("Doa")
-      collectionDao.addEntry(id, "Hafalan", SuraAyah(87, 1), SuraAyah(87, 5))
+      val id = collectionDao.createCollection(
+        name = "Doa",
+        note = "Read after Fajr",
+        color = HighlightColor.YELLOW,
+        showOnPage = true
+      )
+      collectionDao.addEntry(id, "Hafalan", SuraAyah(87, 1), SuraAyah(87, 5), note = "Watch verse 4")
+      hifzProgressDao.logReview(page = 591, strength = 3, nowMillis = 1_700_000_000_000L)
       id
     }
 
@@ -607,18 +620,31 @@ class BookmarkImportExportModelTest {
       BookmarkJsonModel().fromJson(source)
     }
     assertThat(exportedData.collections).hasSize(1)
+    assertThat(exportedData.memorizedPages).hasSize(1)
 
-    runBlocking { collectionDao.deleteCollection(collectionId) }
+    runBlocking {
+      collectionDao.deleteCollection(collectionId)
+      hifzProgressDao.clearPages(listOf(591))
+    }
     assertThat(runBlocking { collectionDao.collections() }).isEmpty()
+    assertThat(runBlocking { hifzProgressDao.pages() }).isEmpty()
 
     importData(exportedData)
 
     val restored = runBlocking { collectionDao.collections() }.single()
     assertThat(restored.name).isEqualTo("Doa")
+    assertThat(restored.note).isEqualTo("Read after Fajr")
+    assertThat(restored.color).isEqualTo(HighlightColor.YELLOW)
+    assertThat(restored.showOnPage).isTrue()
     val entries = runBlocking { collectionDao.entries(restored.id) }
     assertThat(entries.single().name).isEqualTo("Hafalan")
+    assertThat(entries.single().note).isEqualTo("Watch verse 4")
     assertThat(entries.single().start).isEqualTo(SuraAyah(87, 1))
     assertThat(entries.single().end).isEqualTo(SuraAyah(87, 5))
+
+    val restoredPage = runBlocking { hifzProgressDao.page(591) }
+    assertThat(restoredPage?.status).isEqualTo(HifzPageStatus.MEMORIZED)
+    assertThat(restoredPage?.strength).isEqualTo(3)
   }
 
   @Test

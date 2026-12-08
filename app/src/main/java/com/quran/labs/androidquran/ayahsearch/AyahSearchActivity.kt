@@ -1,5 +1,6 @@
 package com.quran.labs.androidquran.ayahsearch
 
+import android.app.SearchManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -200,6 +201,7 @@ class AyahSearchActivity : AppCompatActivity() {
     applyModeUi(rerunIfQueryPresent = false)
 
     val restoredQuery = savedInstanceState?.getString(STATE_QUERY)
+      ?: extractSearchIntentQuery(intent)
     if (!restoredQuery.isNullOrBlank()) {
       setQueryTextWithoutDebounce(restoredQuery)
       submitSearch(restoredQuery, hideIme = false, saveToRecent = false)
@@ -207,6 +209,21 @@ class AyahSearchActivity : AppCompatActivity() {
       resetToInitialState()
       focusSearchInput()
     }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    val query = extractSearchIntentQuery(intent)
+    if (!query.isNullOrBlank()) {
+      setQueryTextWithoutDebounce(query)
+      submitSearch(query, hideIme = false, saveToRecent = true)
+    }
+  }
+
+  private fun extractSearchIntentQuery(intent: Intent?): String? {
+    if (intent?.action != Intent.ACTION_SEARCH) return null
+    return intent.getStringExtra(SearchManager.QUERY)?.trim()?.takeIf { it.isNotEmpty() }
   }
 
   override fun onResume() {
@@ -397,17 +414,30 @@ class AyahSearchActivity : AppCompatActivity() {
   }
 
   private fun toggleShowTranslation() {
-    showTranslation = !showTranslation
-    quranSettings.setAyahSearchShowTranslation(showTranslation)
-    adapter.showTranslation = showTranslation
-    updateFilterChipStyles()
-    invalidateOptionsMenu()
-    if (showTranslation) {
-      lifecycleScope.launch {
-        if (!ayahSearchTranslationRepository.hasDownloadedTranslation()) {
-          showNoTranslationsSnackbar()
-          return@launch
+    lifecycleScope.launch {
+      val hasTranslation = ayahSearchTranslationRepository.hasDownloadedTranslation()
+      if (!hasTranslation) {
+        if (showTranslation) {
+          showTranslation = false
+          quranSettings.setAyahSearchShowTranslation(false)
+          adapter.showTranslation = false
+          updateFilterChipStyles()
+          invalidateOptionsMenu()
         }
+        Toast.makeText(
+          this@AyahSearchActivity,
+          R.string.no_translation_installed,
+          Toast.LENGTH_SHORT
+        ).show()
+        return@launch
+      }
+
+      showTranslation = !showTranslation
+      quranSettings.setAyahSearchShowTranslation(showTranslation)
+      adapter.showTranslation = showTranslation
+      updateFilterChipStyles()
+      invalidateOptionsMenu()
+      if (showTranslation) {
         val query = lastQuery
         if (query != null && allResults.isNotEmpty() && translationsLoadedForQuery != query) {
           loadTranslationsForCurrentResults(query, allResults)

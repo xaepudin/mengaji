@@ -23,7 +23,6 @@ import com.quran.data.model.bookmark.EmptyReadingBookmark
 import com.quran.data.model.bookmark.ReadingBookmarkType
 import com.quran.data.model.highlight.HighlightColor
 import com.quran.data.model.selection.SelectionIndicator
-import com.quran.labs.androidquran.common.ui.core.HighlightSwatches
 import com.quran.labs.androidquran.common.ui.core.QuranTheme
 import com.quran.mobile.feature.ayahmenu.state.AyahMenuEvent
 import com.quran.mobile.feature.ayahmenu.state.AyahMenuReadingBookmarks
@@ -45,18 +44,12 @@ internal fun AyahMenu(state: AyahMenuState.Visible, modifier: Modifier = Modifie
       } else {
         AyahMenuActions(state, onShare = { isSharing = true })
         MenuDivider()
-        HighlightSwatches(
-          highlight = state.highlight,
-          onSelect = { state.eventSink(AyahMenuEvent.SetHighlight(it)) },
-          onClear = { state.eventSink(AyahMenuEvent.ClearHighlight) },
-          showNoneLabel = false,
-          isNoneSelected = state.highlight == null && !state.hasMixedHighlights
-        )
-        if (state.readingBookmarks != null || state.collectionCount != null) MenuDivider()
         state.readingBookmarks?.let { AyahMenuReadingBookmarkRows(it, state.eventSink) }
-        state.collectionCount?.let { count ->
-          AyahMenuCollectionsRow(count, onClick = { state.eventSink(AyahMenuEvent.ShowCollections) })
-        }
+        AyahMenuCollectionsRow(
+          count = state.collectionCount ?: 0,
+          highlightColor = state.highlight,
+          onClick = { state.eventSink(AyahMenuEvent.ShowCollections) }
+        )
       }
     }
   }

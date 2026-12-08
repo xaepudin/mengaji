@@ -2,32 +2,18 @@ package com.quran.mobile.feature.ayahbookmark
 
 import android.content.Context
 import android.widget.FrameLayout
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.displayCutoutPadding
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.contentColorFor
-import androidx.compose.material3.rememberBottomSheetScaffoldState
-import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.dp
 import app.cash.molecule.RecompositionMode
 import app.cash.molecule.launchMolecule
 import com.quran.data.core.ReadingBookmarkUpdater
@@ -37,21 +23,22 @@ import com.quran.mobile.feature.ayahbookmark.di.AyahBookmarkWrapperInjector
 import com.quran.mobile.feature.ayahbookmark.presenter.AyahBookmarkPresenter
 import com.quran.mobile.feature.ayahbookmark.readingbookmark.ReadingBookmarkAction
 import com.quran.mobile.feature.ayahbookmark.state.AyahBookmarkEvent
-import com.quran.mobile.feature.ayahbookmark.state.AyahCollectionChoice
 import com.quran.mobile.feature.ayahbookmark.state.AyahBookmarkState
+import com.quran.mobile.feature.ayahbookmark.state.AyahCollectionChoice
 import com.quran.mobile.feature.ayahbookmark.ui.AyahBookmark
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 class AyahBookmarkWrapper(
   context: Context,
   private val currentAyah: SuraAyah,
   private val collectionChoicesFlow: Flow<List<AyahCollectionChoice>>,
   private val onDismissed: (isBookmarked: Boolean) -> Unit,
   private val onAddToCollection: (id: Long, name: String) -> Unit,
-  private val onCreateCollection: (name: String) -> Unit
+  private val onCreateCollection: (name: String) -> Unit,
+  private val isNightMode: Boolean = false
 ) : FrameLayout(context) {
 
   @Inject
@@ -60,6 +47,7 @@ class AyahBookmarkWrapper(
   @Inject
   lateinit var readingBookmarkUpdater: ReadingBookmarkUpdater
 
+  private var hasDismissed = false
   private var pendingReadingBookmarkAction: ReadingBookmarkAction? = null
   private var pendingCollectionAction: PendingCollectionAction? = null
 
@@ -75,7 +63,7 @@ class AyahBookmarkWrapper(
 
     val composeView = ComposeView(context).apply {
       setContent {
-        QuranTheme {
+        QuranTheme(useDarkTheme = isSystemInDarkTheme() || isNightMode) {
           AyahBookmarkBottomSheet()
         }
       }
@@ -83,7 +71,9 @@ class AyahBookmarkWrapper(
     addView(composeView, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
   }
 
-  private fun notifyDismissed(state: AyahBookmarkState) {
+  private fun notifyDismissedOnce(state: AyahBookmarkState) {
+    if (hasDismissed) return
+    hasDismissed = true
     val collectionAction = pendingCollectionAction
     pendingCollectionAction = null
     onDismissed(state.isSaved)
@@ -108,85 +98,62 @@ class AyahBookmarkWrapper(
     val presenter = remember(currentAyah) {
       ayahBookmarkPresenterFactory.create(currentAyah, actionSink)
     }
-    val moleculeScope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     val stateFlow = remember {
-      moleculeScope.launchMolecule(mode = RecompositionMode.ContextClock) {
+      scope.launchMolecule(mode = RecompositionMode.ContextClock) {
         presenter.present()
       }
     }
     val state by stateFlow.collectAsState()
     val collectionChoices by collectionChoicesFlow.collectAsState(initial = emptyList())
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val scaffoldState = rememberBottomSheetScaffoldState(
-      bottomSheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
-    )
-    val hasOpened = remember { mutableStateOf(false) }
-    val peekHeight = (LocalConfiguration.current.screenHeightDp / 2).dp
-
-    LaunchedEffect(Unit) {
-      // delay so the sheet animates smoothly, otherwise it just snaps open
-      delay(50.milliseconds)
-      // peeked by default - the user can drag it up to fully expand
-      scaffoldState.bottomSheetState.partialExpand()
-      hasOpened.value = true
-    }
-
-    // presenter-driven dismiss
     LaunchedEffect(state.isDismissed) {
       if (state.isDismissed) {
-        scaffoldState.bottomSheetState.hide()
+        try {
+          sheetState.hide()
+        } finally {
+          notifyDismissedOnce(state)
+        }
       }
     }
 
-    // fires once for either dismiss path above, or the user swiping the sheet away directly
-    val canClose = hasOpened.value || state.isDismissed
-    LaunchedEffect(canClose, scaffoldState.bottomSheetState.currentValue) {
-      if (canClose && scaffoldState.bottomSheetState.currentValue == SheetValue.Hidden) {
+    ModalBottomSheet(
+      onDismissRequest = {
         if (!state.isDismissed) {
-          // this is an auto-save sheet - a swipe-to-dismiss still needs to persist
-          // pending changes, same as tapping Done would
           state.eventSink(AyahBookmarkEvent.Done)
         }
-        notifyDismissed(state)
-      }
-    }
-
-    BackHandler(enabled = !state.isDismissed) { state.eventSink(AyahBookmarkEvent.Done) }
-
-    Box(
-      modifier = Modifier
-        .fillMaxSize()
-        .displayCutoutPadding()
+        notifyDismissedOnce(state)
+      },
+      sheetState = sheetState,
+      containerColor = MaterialTheme.colorScheme.surface,
+      contentColor = MaterialTheme.colorScheme.onSurface
     ) {
-      BottomSheetScaffold(
-        scaffoldState = scaffoldState,
-        sheetPeekHeight = peekHeight,
-        sheetDragHandle = null,
-        sheetShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        containerColor = Color.Transparent,
-        sheetContainerColor = MaterialTheme.colorScheme.surface,
-        sheetContentColor = MaterialTheme.colorScheme.contentColorFor(MaterialTheme.colorScheme.background),
-        sheetContent = {
-          AyahBookmark(
-            state = state,
-            collections = collectionChoices,
-            onCollectionSelected = { collection ->
-              pendingCollectionAction =
-                PendingCollectionAction.Add(collection.id, collection.name)
-              state.eventSink(AyahBookmarkEvent.Done)
-            },
-            onCreateCollection = { name ->
-              pendingCollectionAction = PendingCollectionAction.Create(name)
-              state.eventSink(AyahBookmarkEvent.Done)
-            },
-            modifier = Modifier
-              .fillMaxHeight()
-              .imePadding()
-          )
+      AyahBookmark(
+        state = state,
+        collections = collectionChoices,
+        onCollectionSelected = { collection ->
+          pendingCollectionAction =
+            PendingCollectionAction.Add(collection.id, collection.name)
+          scope.launch {
+            try {
+              sheetState.hide()
+            } finally {
+              notifyDismissedOnce(state)
+            }
+          }
+        },
+        onCreateCollection = { name ->
+          pendingCollectionAction = PendingCollectionAction.Create(name)
+          scope.launch {
+            try {
+              sheetState.hide()
+            } finally {
+              notifyDismissedOnce(state)
+            }
+          }
         }
-      ) {
-        // no content behind the sheet - this wrapper only exists to host it
-      }
+      )
     }
   }
 }

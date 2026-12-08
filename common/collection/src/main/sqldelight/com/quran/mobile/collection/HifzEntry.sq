@@ -1,0 +1,131 @@
+CREATE TABLE hifz_entries (
+  _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  target_type TEXT NOT NULL,
+  start_sura INTEGER NOT NULL,
+  start_ayah INTEGER NOT NULL,
+  end_sura INTEGER NOT NULL,
+  end_ayah INTEGER NOT NULL,
+  start_page INTEGER NOT NULL,
+  end_page INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'LEARNING',
+  strength INTEGER NOT NULL DEFAULT 2,
+  review_count INTEGER NOT NULL DEFAULT 0,
+  last_reviewed_at INTEGER NOT NULL DEFAULT 0,
+  next_review_at INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL DEFAULT 0,
+  note TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX hifz_entries_pages
+  ON hifz_entries(start_page, end_page);
+
+CREATE INDEX hifz_entries_status_next_review
+  ON hifz_entries(status, next_review_at);
+
+allHifzEntries:
+SELECT
+  _id,
+  title,
+  target_type,
+  start_sura,
+  start_ayah,
+  end_sura,
+  end_ayah,
+  start_page,
+  end_page,
+  status,
+  strength,
+  review_count,
+  last_reviewed_at,
+  next_review_at,
+  created_at,
+  note
+FROM hifz_entries
+ORDER BY created_at DESC, _id DESC;
+
+hifzEntryById:
+SELECT
+  _id,
+  title,
+  target_type,
+  start_sura,
+  start_ayah,
+  end_sura,
+  end_ayah,
+  start_page,
+  end_page,
+  status,
+  strength,
+  review_count,
+  last_reviewed_at,
+  next_review_at,
+  created_at,
+  note
+FROM hifz_entries
+WHERE _id = ?;
+
+hifzEntriesCoveringPage:
+SELECT
+  _id,
+  title,
+  target_type,
+  start_sura,
+  start_ayah,
+  end_sura,
+  end_ayah,
+  start_page,
+  end_page,
+  status,
+  strength,
+  review_count,
+  last_reviewed_at,
+  next_review_at,
+  created_at,
+  note
+FROM hifz_entries
+WHERE start_page <= ? AND end_page >= ?
+ORDER BY (end_page - start_page) ASC, created_at DESC;
+
+insertHifzEntry:
+INSERT INTO hifz_entries(
+  title,
+  target_type,
+  start_sura,
+  start_ayah,
+  end_sura,
+  end_ayah,
+  start_page,
+  end_page,
+  status,
+  strength,
+  review_count,
+  last_reviewed_at,
+  next_review_at,
+  created_at,
+  note
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+lastInsertedHifzEntryId:
+SELECT last_insert_rowid();
+
+updateHifzEntryReview:
+UPDATE hifz_entries
+SET
+  status = ?,
+  strength = ?,
+  review_count = ?,
+  last_reviewed_at = ?,
+  next_review_at = ?
+WHERE _id = ?;
+
+updateHifzEntryDetails:
+UPDATE hifz_entries
+SET
+  title = ?,
+  note = ?
+WHERE _id = ?;
+
+deleteHifzEntry:
+DELETE FROM hifz_entries WHERE _id = ?;

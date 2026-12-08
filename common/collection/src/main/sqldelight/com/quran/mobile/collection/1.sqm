@@ -1,0 +1,2 @@
+ALTER TABLE collections ADD COLUMN note TEXT NOT NULL DEFAULT '';
+ALTER TABLE collection_entries ADD COLUMN note TEXT NOT NULL DEFAULT '';

@@ -10,12 +10,12 @@ import android.widget.RemoteViews
 import com.quran.labs.androidquran.QuranApplication
 import com.quran.labs.androidquran.QuranDataActivity
 import com.quran.labs.androidquran.R
-import com.quran.labs.androidquran.SearchActivity
 import com.quran.labs.androidquran.ShortcutsActivity
+import com.quran.labs.androidquran.ayahsearch.AyahSearchActivity
 import dev.zacsweers.metro.Inject
 
 /**
- * Widget that displays a list of bookmarks and some buttons for jumping into the app
+ * Widget that displays Mengaji's Collections and Bookmarks along with quick-launch actions.
  */
 class BookmarksWidget : AppWidgetProvider() {
 
@@ -35,44 +35,63 @@ class BookmarksWidget : AppWidgetProvider() {
 
       val widget = RemoteViews(context.packageName, R.layout.bookmarks_widget)
 
-      var intent = Intent(context, QuranDataActivity::class.java)
-      var pendingIntent =
-        PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-      widget.setOnClickPendingIntent(R.id.widget_icon_button, pendingIntent)
+      widget.setOnClickPendingIntent(
+        R.id.widget_icon_button,
+        pendingActivity(context, 10, Intent(context, QuranDataActivity::class.java))
+      )
 
-      intent = Intent(context, SearchActivity::class.java)
-      pendingIntent =
-        PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-      widget.setOnClickPendingIntent(R.id.widget_btn_search, pendingIntent)
+      widget.setOnClickPendingIntent(
+        R.id.widget_btn_search,
+        pendingActivity(context, 11, Intent(context, AyahSearchActivity::class.java))
+      )
 
-      intent = Intent(context, QuranDataActivity::class.java)
-      intent.action = ShortcutsActivity.ACTION_JUMP_TO_LATEST
-      pendingIntent =
-        PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-      widget.setOnClickPendingIntent(R.id.widget_btn_go_to_quran, pendingIntent)
+      widget.setOnClickPendingIntent(
+        R.id.widget_btn_go_to_quran,
+        pendingActivity(
+          context,
+          12,
+          Intent(context, QuranDataActivity::class.java).apply {
+            action = ShortcutsActivity.ACTION_JUMP_TO_LATEST
+          }
+        )
+      )
 
-      intent = Intent(context, QuranDataActivity::class.java)
-      intent.action = ShortcutsActivity.ACTION_JUMP_TO
-      pendingIntent =
-        PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-      widget.setOnClickPendingIntent(R.id.search_widget_btn_jump, pendingIntent)
+      widget.setOnClickPendingIntent(
+        R.id.search_widget_btn_jump,
+        pendingActivity(
+          context,
+          13,
+          Intent(context, QuranDataActivity::class.java).apply {
+            action = ShortcutsActivity.ACTION_JUMP_TO
+          }
+        )
+      )
 
       widget.setRemoteAdapter(R.id.list_view_widget, serviceIntent)
       val clickIntent = Intent(context, QuranDataActivity::class.java).apply {
         action = QuranDataActivity.ACTION_OPEN_PAGE
       }
-      val clickPendingIntent = PendingIntent
-        .getActivity(
-          context, 0,
-          clickIntent,
-          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-        )
+      val clickPendingIntent = PendingIntent.getActivity(
+        context,
+        0,
+        clickIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+      )
       widget.setPendingIntentTemplate(R.id.list_view_widget, clickPendingIntent)
       widget.setEmptyView(R.id.list_view_widget, R.id.empty_view)
 
       appWidgetManager.updateAppWidget(appWidgetId, widget)
     }
     super.onUpdate(context, appWidgetManager, appWidgetIds)
+  }
+
+  private fun pendingActivity(context: Context, requestCode: Int, intent: Intent): PendingIntent {
+    return PendingIntent.getActivity(
+      context,
+      requestCode,
+      intent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
   }
 
   override fun onEnabled(context: Context) {

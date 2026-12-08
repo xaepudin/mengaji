@@ -49,4 +49,27 @@ class HafizPageIndexTest {
     val referenceBounds = HafizRevealBounds.coveredBounds(coordinates, SuraAyah(1, 2), 1, true)
     assertThat(indexBounds).isEqualTo(referenceBounds)
   }
+
+  @Test
+  fun `scoping to a single surah on a multi-surah page only hides that surah`() {
+    val merged = mapOf(
+      "112:1" to listOf(AyahBounds(1, 1, RectF(0f, 0f, 100f, 30f))),
+      "113:1" to listOf(AyahBounds(4, 1, RectF(0f, 90f, 100f, 120f))),
+      "113:2" to listOf(AyahBounds(5, 1, RectF(0f, 130f, 100f, 160f))),
+      "114:1" to listOf(AyahBounds(8, 1, RectF(0f, 210f, 100f, 240f)))
+    )
+    val coordinates = AyahCoordinates(604, merged, null)
+
+    val scoped = HafizPageIndex.build(
+      coordinates = coordinates,
+      scopeStart = SuraAyah(113, 1),
+      scopeEnd = SuraAyah(113, 5)
+    )
+
+    assertThat(scoped.entries.map { it.suraAyah })
+      .containsExactly(SuraAyah(113, 1), SuraAyah(113, 2))
+      .inOrder()
+    assertThat(scoped.entry(112, 1)).isNull()
+    assertThat(scoped.entry(114, 1)).isNull()
+  }
 }

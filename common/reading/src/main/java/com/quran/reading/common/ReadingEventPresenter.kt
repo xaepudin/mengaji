@@ -28,6 +28,13 @@ class ReadingEventPresenter @Inject constructor(private val quranInfo: QuranInfo
   private val detailsPanelInternalFlow = MutableStateFlow(false)
   private val ayahSelectionInternalFlow = MutableStateFlow<AyahSelection>(AyahSelection.None)
   private val detailsPanelAyahInternalFlow = MutableStateFlow<SuraAyah?>(null)
+  private val hifzConfigInternalFlow = MutableStateFlow(LineHifzConfig())
+  private val hifzCommandInternalFlow = MutableSharedFlow<Pair<Int, LineHifzCommand>>(
+    replay = 0,
+    extraBufferCapacity = 4,
+    onBufferOverflow = DROP_OLDEST
+  )
+  private val hifzProgressInternalFlow = MutableStateFlow<LineHifzProgress?>(null)
 
   val clicksFlow: Flow<Unit> = clicksInternalFlow.asSharedFlow()
   val quranClicksFlow: Flow<QuranId> = quranClickInternalFlow.asSharedFlow()
@@ -35,6 +42,9 @@ class ReadingEventPresenter @Inject constructor(private val quranInfo: QuranInfo
   val ayahSelectionFlow: StateFlow<AyahSelection> = ayahSelectionInternalFlow.asStateFlow()
 
   val detailsPanelAyahFlow: StateFlow<SuraAyah?> = detailsPanelAyahInternalFlow.asStateFlow()
+  val hifzConfigFlow: StateFlow<LineHifzConfig> = hifzConfigInternalFlow.asStateFlow()
+  val hifzCommandFlow: Flow<Pair<Int, LineHifzCommand>> = hifzCommandInternalFlow.asSharedFlow()
+  val hifzProgressFlow: StateFlow<LineHifzProgress?> = hifzProgressInternalFlow.asStateFlow()
 
   val isDetailsPanelOpen: Boolean
     get() = detailsPanelInternalFlow.value
@@ -110,4 +120,40 @@ class ReadingEventPresenter @Inject constructor(private val quranInfo: QuranInfo
     detailsPanelInternalFlow.value = false
     detailsPanelAyahInternalFlow.value = null
   }
+
+  fun updateHifzConfig(config: LineHifzConfig) {
+    if (hifzConfigInternalFlow.value != config) {
+      hifzConfigInternalFlow.value = config
+    }
+  }
+
+  fun sendHifzCommand(page: Int, command: LineHifzCommand) {
+    hifzCommandInternalFlow.tryEmit(page to command)
+  }
+
+  fun reportHifzProgress(progress: LineHifzProgress) {
+    hifzProgressInternalFlow.value = progress
+  }
+}
+
+data class LineHifzConfig(
+  val enabled: Boolean = false,
+  val perPage: Boolean = true,
+  val showAyahNumbers: Boolean = true,
+  val firstWordsCount: Int = 0,
+  val scopeStart: SuraAyah? = null,
+  val scopeEnd: SuraAyah? = null
+)
+
+data class LineHifzProgress(
+  val page: Int,
+  val revealedAyahs: Int,
+  val totalAyahs: Int,
+  val revealedWords: Int
+)
+
+enum class LineHifzCommand {
+  HIDE_ALL,
+  REVEAL_ALL,
+  REVEAL_FIRST_WORD
 }

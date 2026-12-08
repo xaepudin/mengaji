@@ -11,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 
 import com.quran.common.upgrade.PreferencesUpgrade;
+import com.quran.data.model.SuraAyah;
 import com.quran.labs.androidquran.BuildConfig;
 import com.quran.labs.androidquran.R;
 import com.quran.labs.androidquran.data.Constants;
@@ -41,6 +42,13 @@ public class QuranSettings implements PageThemeSettings {
   private static final String PREF_TAGS_COLLAPSED = "tags_collapsed";
   private static final String PREF_COLLECTION_READING_CONTINUOUS = "collection_reading_continuous";
   private static final String PREF_COLLECTION_READING_TEXT_SIZE = "collection_reading_text_size";
+  private static final String PREF_MIGRATED_UNIFIED_COLLECTIONS = "migrated_unified_collections";
+  private static final String PREF_HAFIZ_BAR_X_FRACTION = "hafiz_bar_x_fraction";
+  private static final String PREF_HAFIZ_BAR_Y_FRACTION = "hafiz_bar_y_fraction";
+  private static final String PREF_SHOW_JUZ_TAB = "showJuzTab";
+
+  private volatile SuraAyah activeHifzScopeStart = null;
+  private volatile SuraAyah activeHifzScopeEnd = null;
 
   private static QuranSettings instance;
 
@@ -176,6 +184,57 @@ public class QuranSettings implements PageThemeSettings {
 
   public void setCollectionReadingTextSize(int sizeSp) {
     prefs.edit().putInt(PREF_COLLECTION_READING_TEXT_SIZE, sizeSp).apply();
+  }
+
+  public boolean hasMigratedUnifiedCollections() {
+    return prefs.getBoolean(PREF_MIGRATED_UNIFIED_COLLECTIONS, false);
+  }
+
+  public void setMigratedUnifiedCollections(boolean migrated) {
+    prefs.edit().putBoolean(PREF_MIGRATED_UNIFIED_COLLECTIONS, migrated).apply();
+  }
+
+  public boolean isShowJuzTab() {
+    return prefs.getBoolean(PREF_SHOW_JUZ_TAB, true);
+  }
+
+  public SuraAyah getActiveHifzScopeStart() {
+    return activeHifzScopeStart;
+  }
+
+  public SuraAyah getActiveHifzScopeEnd() {
+    return activeHifzScopeEnd;
+  }
+
+  public void setActiveHifzScope(SuraAyah start, SuraAyah end) {
+    this.activeHifzScopeStart = start;
+    this.activeHifzScopeEnd = end;
+  }
+
+  public float getHafizBarXFraction() {
+    return prefs.getFloat(PREF_HAFIZ_BAR_X_FRACTION, 0.5f);
+  }
+
+  public float getHafizBarYFraction() {
+    return prefs.getFloat(PREF_HAFIZ_BAR_Y_FRACTION, 1.0f);
+  }
+
+  public boolean hasCustomHafizBarPosition() {
+    return prefs.contains(PREF_HAFIZ_BAR_X_FRACTION) || prefs.contains(PREF_HAFIZ_BAR_Y_FRACTION);
+  }
+
+  public void setHafizBarPosition(float xFraction, float yFraction) {
+    prefs.edit()
+        .putFloat(PREF_HAFIZ_BAR_X_FRACTION, Math.max(0f, Math.min(1f, xFraction)))
+        .putFloat(PREF_HAFIZ_BAR_Y_FRACTION, Math.max(0f, Math.min(1f, yFraction)))
+        .apply();
+  }
+
+  public void resetHafizBarPosition() {
+    prefs.edit()
+        .remove(PREF_HAFIZ_BAR_X_FRACTION)
+        .remove(PREF_HAFIZ_BAR_Y_FRACTION)
+        .apply();
   }
 
   @Override
@@ -354,7 +413,7 @@ public class QuranSettings implements PageThemeSettings {
   }
 
   public String getHafizCoverStyle() {
-    return prefs.getString(Constants.PREF_HAFIZ_COVER_STYLE, HafizCoverStyle.BLANK.getKey());
+    return HafizCoverStyle.BLANK.getKey();
   }
 
   public void setHafizCoverStyle(String style) {

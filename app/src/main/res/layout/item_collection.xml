@@ -46,6 +46,18 @@
         android:textColor="@color/sura_details_color"
         android:textSize="13.5sp" />
 
+    <TextView
+        android:id="@+id/collection_note"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/text_hint_color"
+        android:textSize="12.5sp"
+        android:textStyle="italic"
+        android:visibility="gone" />
+
   </LinearLayout>
 
   <ImageButton

@@ -2,6 +2,7 @@ package com.quran.mobile.feature.ayahmenu.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
@@ -28,6 +30,7 @@ import com.quran.data.model.bookmark.AyahReadingBookmark
 import com.quran.data.model.bookmark.EmptyReadingBookmark
 import com.quran.data.model.bookmark.ReadingBookmark
 import com.quran.data.model.bookmark.ReadingBookmarkType
+import com.quran.data.model.highlight.HighlightColor
 import com.quran.labs.androidquran.common.ui.core.QuranIcons
 import com.quran.labs.androidquran.common.ui.core.QuranTheme
 import com.quran.labs.androidquran.common.ui.core.ReadingBookmarkSlots
@@ -133,11 +136,15 @@ private fun ActionText(@StringRes text: Int) {
 internal fun AyahMenuCollectionsRow(
   count: Int,
   onClick: () -> Unit,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
+  highlightColor: HighlightColor? = null
 ) {
+  val iconTint = highlightColor?.let { collectionIconColor(it, isSystemInDarkTheme()) }
+    ?: MaterialTheme.colorScheme.onSurfaceVariant
   AyahMenuRow(
     icon = QuranIcons.CollectionsBookmark,
     label = stringResource(R.string.ayahmenu_collections),
+    iconTint = iconTint,
     onClick = onClick,
     modifier = modifier
   ) {
@@ -146,9 +153,25 @@ internal fun AyahMenuCollectionsRow(
       Text(
         text = remember(locale, count) { NumberFormat.getIntegerInstance(locale).format(count) },
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(end = 4.dp)
       )
     }
+    Icon(
+      imageVector = QuranIcons.ChevronRight,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+  }
+}
+
+private fun collectionIconColor(color: HighlightColor, isDark: Boolean): Color {
+  return when (color) {
+    HighlightColor.YELLOW -> if (isDark) Color(0xFFFDEC63) else Color(0xFFC79200)
+    HighlightColor.GREEN -> if (isDark) Color(0xFFC1EC71) else Color(0xFF3E8E41)
+    HighlightColor.BLUE -> if (isDark) Color(0xFFADD7FE) else Color(0xFF1976D2)
+    HighlightColor.PINK -> if (isDark) Color(0xFFFEB0CA) else Color(0xFFC2185B)
+    HighlightColor.PURPLE -> if (isDark) Color(0xFFD8B1FE) else Color(0xFF7B1FA2)
   }
 }
 

@@ -9,7 +9,8 @@ data class BookmarkData @JvmOverloads constructor(
   val recentPages: List<RecentPage> = emptyList(),
   val readingBookmarks: List<BackupReadingBookmark> = emptyList(),
   val pageType: String? = null,
-  val collections: List<BackupCollection> = emptyList()
+  val collections: List<BackupCollection> = emptyList(),
+  val memorizedPages: List<BackupHifzPage> = emptyList()
 ) {
 
   fun getCommaSeparatedNames() =
@@ -26,17 +27,19 @@ data class BookmarkData @JvmOverloads constructor(
       .reduceOrNull { acc, bookmark -> "$acc$bookmark" }
 
   fun getCollectionsHeader() =
-    "collection, name, entry, start_sura, start_ayah, end_sura, end_ayah"
+    "collection, name, entry, start_sura, start_ayah, end_sura, end_ayah, collection_note, entry_note"
 
   fun getCollectionsByLine(): String? =
     collections
       .map { collection ->
+        val collectionNote = collection.note.replace('\n', ' ').replace(',', ';')
         if (collection.entries.isEmpty()) {
-          "collection, ${collection.name}, , , , ,  \n"
+          "collection, ${collection.name}, , , , , , $collectionNote,  \n"
         } else {
           collection.entries.joinToString(separator = "") { entry ->
+            val entryNote = entry.note.replace('\n', ' ').replace(',', ';')
             "collection, ${collection.name}, ${entry.name}, ${entry.startSura}, " +
-              "${entry.startAyah}, ${entry.endSura}, ${entry.endAyah} \n"
+              "${entry.startAyah}, ${entry.endSura}, ${entry.endAyah}, $collectionNote, $entryNote \n"
           }
         }
       }

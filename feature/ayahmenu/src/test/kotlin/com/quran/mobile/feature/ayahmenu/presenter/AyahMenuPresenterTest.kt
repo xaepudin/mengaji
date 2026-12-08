@@ -219,10 +219,12 @@ class AyahMenuPresenterTest {
       sink(AyahMenuEvent.PlaceReadingBookmark)
       sink(AyahMenuEvent.ClearReadingBookmark)
       sink(AyahMenuEvent.ShowOtherReadingBookmarks)
-      sink(AyahMenuEvent.ShowCollections)
       assertThat(updater.placements).isEmpty()
       assertThat(updater.clears).isEmpty()
       assertThat(actions).isEmpty()
+
+      sink(AyahMenuEvent.ShowCollections)
+      assertThat(actions).containsExactly(AyahMenuAction.ShowCollections(first))
       assertThat(selection.currentAyahSelection()).isEqualTo(rangeSelection)
       runCurrent()
       expectNoEvents()

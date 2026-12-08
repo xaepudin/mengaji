@@ -87,34 +87,25 @@ class CollectionsFragment : Fragment() {
   }
 
   private fun showCollectionOptions(collection: AyahCollection) {
-    val items = if (collection.entryCount > 0) {
-      arrayOf(
-        getString(R.string.collection_read),
-        getString(R.string.collection_rename),
-        getString(R.string.collection_delete)
-      )
-    } else {
-      arrayOf(
-        getString(R.string.collection_rename),
-        getString(R.string.collection_delete)
-      )
+    val actions = mutableListOf<Pair<String, () -> Unit>>()
+    if (collection.entryCount > 0) {
+      actions += getString(R.string.collection_read) to {
+        startActivity(CollectionReadingActivity.intent(requireContext(), collection.id))
+      }
+      actions += getString(R.string.collection_pin_shortcut) to {
+        CollectionShortcuts.pinToHomeScreen(requireContext(), collection)
+      }
+    }
+    actions += getString(R.string.collection_edit) to {
+      CollectionDialogs.showRenameCollection(requireActivity(), collectionDao, collection)
+    }
+    actions += getString(R.string.collection_delete) to {
+      CollectionDialogs.showDeleteCollection(requireActivity(), collectionDao, collection)
     }
     AlertDialog.Builder(requireContext())
       .setTitle(collection.name)
-      .setItems(items) { _, which ->
-        if (collection.entryCount > 0) {
-          when (which) {
-            0 -> startActivity(CollectionReadingActivity.intent(requireContext(), collection.id))
-            1 -> CollectionDialogs.showRenameCollection(requireActivity(), collectionDao, collection)
-            else -> CollectionDialogs.showDeleteCollection(requireActivity(), collectionDao, collection)
-          }
-        } else {
-          if (which == 0) {
-            CollectionDialogs.showRenameCollection(requireActivity(), collectionDao, collection)
-          } else {
-            CollectionDialogs.showDeleteCollection(requireActivity(), collectionDao, collection)
-          }
-        }
+      .setItems(actions.map { it.first }.toTypedArray()) { _, which ->
+        actions.getOrNull(which)?.second?.invoke()
       }
       .show()
   }

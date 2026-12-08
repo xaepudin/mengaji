@@ -20,6 +20,7 @@ import com.quran.common.upgrade.PreferencesUpgrade
 import com.quran.data.model.Page
 import com.quran.data.model.QuranDataStatus
 import com.quran.data.model.SuraAyah
+import com.quran.labs.androidquran.ayahsearch.AyahSearchActivity
 import com.quran.labs.androidquran.data.Constants
 import com.quran.labs.androidquran.presenter.data.QuranDataPresenter
 import com.quran.labs.androidquran.service.QuranDownloadService
@@ -30,6 +31,8 @@ import com.quran.labs.androidquran.service.util.QuranDownloadNotifier.ProgressIn
 import com.quran.labs.androidquran.service.util.ServiceIntentHelper
 import com.quran.labs.androidquran.ui.PagerActivity
 import com.quran.labs.androidquran.ui.QuranActivity
+import com.quran.labs.androidquran.ui.collection.CollectionReadingActivity
+import com.quran.labs.androidquran.ui.collection.CollectionsActivity
 import com.quran.labs.androidquran.ui.helpers.QuranNavigator
 import com.quran.labs.androidquran.ui.whatsnew.AnnouncementActivity
 import com.quran.labs.androidquran.util.QuranFileUtils
@@ -493,10 +496,13 @@ class QuranDataActivity : AppCompatActivity(), SimpleDownloadListener, OnRequest
 
   private fun runListView() {
     if (!isFinishing && !isDestroyed) {
-      if (intent?.action == ACTION_OPEN_PAGE) {
+      val action = intent?.action
+      if (action == ACTION_OPEN_PAGE) {
         jumpToRequestedPage(intent)
+      } else if (action == ACTION_OPEN_COLLECTION) {
+        openRequestedCollection(intent)
       } else {
-        val isNormalLaunch = intent?.action == null || intent?.action == Intent.ACTION_MAIN
+        val isNormalLaunch = action == null || action == Intent.ACTION_MAIN
         val destination = targetIntent()
         val nextIntent = if (isNormalLaunch && AnnouncementActivity.shouldShow(quranSettings)) {
           AnnouncementActivity.createIntent(this, destination)
@@ -509,7 +515,21 @@ class QuranDataActivity : AppCompatActivity(), SimpleDownloadListener, OnRequest
     }
   }
 
+  private fun openRequestedCollection(sourceIntent: Intent) {
+    val collectionId = sourceIntent.getLongExtra(EXTRA_COLLECTION_ID, -1L)
+    if (collectionId > 0L) {
+      startActivity(CollectionReadingActivity.intent(this, collectionId))
+    } else {
+      startActivity(CollectionsActivity.intent(this))
+    }
+  }
+
   private fun jumpToRequestedPage(sourceIntent: Intent) {
+    val collectionId = sourceIntent.getLongExtra(EXTRA_COLLECTION_ID, -1L)
+    if (collectionId > 0L) {
+      startActivity(CollectionReadingActivity.intent(this, collectionId))
+      return
+    }
     val sura = sourceIntent.getIntExtra(PagerActivity.EXTRA_HIGHLIGHT_SURA, -1)
     val ayah = sourceIntent.getIntExtra(PagerActivity.EXTRA_HIGHLIGHT_AYAH, -1)
     val location = if (sura > 0 && ayah > 0) {
@@ -541,6 +561,21 @@ class QuranDataActivity : AppCompatActivity(), SimpleDownloadListener, OnRequest
           )
         }
       }
+      ShortcutsActivity.ACTION_HIFZ_MODE -> {
+        Intent(this, QuranActivity::class.java).apply {
+          action = ShortcutsActivity.ACTION_HIFZ_MODE
+          putExtra(
+            QuranActivity.EXTRA_SHOW_TRANSLATION_UPGRADE,
+            quranSettings.haveUpdatedTranslations()
+          )
+        }
+      }
+      ShortcutsActivity.ACTION_SEARCH -> {
+        Intent(this, AyahSearchActivity::class.java)
+      }
+      ShortcutsActivity.ACTION_COLLECTIONS -> {
+        CollectionsActivity.intent(this)
+      }
       ShortcutsActivity.ACTION_JUMP_TO -> {
         Intent(this, ShowJumpFragmentActivity::class.java)
       }
@@ -557,8 +592,17 @@ class QuranDataActivity : AppCompatActivity(), SimpleDownloadListener, OnRequest
 
   companion object {
     const val ACTION_OPEN_PAGE = "com.quran.labs.androidquran.open_page"
+    const val ACTION_OPEN_COLLECTION = "com.xaepudin.mengaji.open_collection"
+    const val EXTRA_COLLECTION_ID = "collection_id"
     const val PAGES_DOWNLOAD_KEY = "PAGES_DOWNLOAD_KEY"
     private const val REQUEST_POST_NOTIFICATION_PERMISSIONS = 1
+
+    fun openCollectionIntent(context: Context, collectionId: Long): Intent {
+      return Intent(context, QuranDataActivity::class.java).apply {
+        action = ACTION_OPEN_COLLECTION
+        putExtra(EXTRA_COLLECTION_ID, collectionId)
+      }
+    }
 
     fun openPageIntent(
       context: Context,

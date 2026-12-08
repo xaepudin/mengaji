@@ -60,6 +60,7 @@ class CollectionDetailActivity : AppCompatActivity() {
   private lateinit var rootView: View
   private lateinit var adapter: CollectionEntriesAdapter
   private lateinit var entriesList: RecyclerView
+  private lateinit var noteBanner: TextView
   private lateinit var summaryCard: View
   private lateinit var summaryStats: TextView
   private lateinit var emptyView: View
@@ -89,10 +90,17 @@ class CollectionDetailActivity : AppCompatActivity() {
 
     rootView = findViewById(R.id.root)
     entriesList = findViewById(R.id.entries_list)
+    noteBanner = findViewById(R.id.collection_note_banner)
     summaryCard = findViewById(R.id.collection_summary_card)
     summaryStats = findViewById(R.id.collection_summary_stats)
     emptyView = findViewById(R.id.empty_entries)
     addFab = findViewById(R.id.add_entry_fab)
+
+    noteBanner.setOnClickListener {
+      collection?.let {
+        CollectionDialogs.showRenameCollection(this, collectionDao, it)
+      }
+    }
 
     findViewById<View>(R.id.collection_summary_read).setOnClickListener {
       startActivity(CollectionReadingActivity.intent(this, collectionId))
@@ -179,6 +187,13 @@ class CollectionDetailActivity : AppCompatActivity() {
         true
       }
 
+      R.id.action_pin_collection -> {
+        collection?.let {
+          CollectionShortcuts.pinToHomeScreen(this, it)
+        }
+        true
+      }
+
       R.id.action_delete_collection -> {
         collection?.let {
           CollectionDialogs.showDeleteCollection(this, collectionDao, it) { finish() }
@@ -210,6 +225,13 @@ class CollectionDetailActivity : AppCompatActivity() {
               finish()
             } else {
               supportActionBar?.title = current.name
+              if (current.note.isNotBlank()) {
+                noteBanner.visibility = View.VISIBLE
+                noteBanner.text = current.note
+              } else {
+                noteBanner.visibility = View.GONE
+                noteBanner.text = null
+              }
             }
           }
         }
@@ -391,7 +413,8 @@ class CollectionDetailActivity : AppCompatActivity() {
               name = entry.name,
               start = entry.start,
               end = entry.end,
-              position = entry.position
+              position = entry.position,
+              note = entry.note
             )
           }
         }

@@ -46,6 +46,9 @@ import com.quran.mobile.linebyline.data.dao.asAyahHighlight
 import com.quran.mobile.linebyline.data.model.PageModel
 import com.quran.mobile.mapper.imlaei.data.ImlaeiUthmaniMapper
 import com.quran.mobile.mapper.imlaei.data.WordAlignment
+import com.quran.reading.common.LineHifzCommand
+import com.quran.reading.common.LineHifzConfig
+import com.quran.reading.common.LineHifzProgress
 import com.quran.reading.common.ReadingEventPresenter
 import dev.zacsweers.metro.Inject
 import kotlinx.collections.immutable.ImmutableList
@@ -57,9 +60,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -88,6 +95,31 @@ class QuranLineByLinePresenter @Inject constructor(
   private var lastXOffset: Float = 0f
   private var lastYOffset: Float = 0f
   private var selectionStartSuraAyah: SuraAyah? = null
+  private val revealedHifzAyahs = MutableStateFlow<Set<SuraAyah>>(emptySet())
+
+  init {
+    readingEventPresenter.hifzCommandFlow
+      .onEach { (targetPage, command) ->
+        if (targetPage != page) return@onEach
+        val ordered = orderedPageAyahs()
+        when (command) {
+          LineHifzCommand.HIDE_ALL -> revealedHifzAyahs.value = emptySet()
+          LineHifzCommand.REVEAL_ALL -> revealedHifzAyahs.value = ordered.toSet()
+          LineHifzCommand.REVEAL_FIRST_WORD -> revealedHifzAyahs.value = emptySet()
+        }
+      }
+      .launchIn(scope)
+
+    readingEventPresenter.hifzConfigFlow
+      .map { it.enabled }
+      .distinctUntilChanged()
+      .onEach { enabled ->
+        if (!enabled) {
+          revealedHifzAyahs.value = emptySet()
+        }
+      }
+      .launchIn(scope)
+  }
 
   private data class PageDetails(
     val lines: ImmutableList<LineModel>,
@@ -185,6 +217,57 @@ class QuranLineByLinePresenter @Inject constructor(
     if (readingEventPresenter.ayahSelectionFlow.value !is AyahSelection.None) {
       readingEventPresenter.onAyahSelection(AyahSelection.None)
     }
+  }
+
+  suspend fun onTap(x: Float, y: Float) {
+    val config = readingEventPresenter.hifzConfigFlow.value
+    if (!config.enabled) {
+      onClick()
+      return
+    }
+    if (readingEventPresenter.ayahSelectionFlow.value !is AyahSelection.None) {
+      readingEventPresenter.onAyahSelection(AyahSelection.None)
+      return
+    }
+    val ordered = orderedPageAyahs(config)
+    if (ordered.isEmpty()) {
+      onClick()
+      return
+    }
+    val current = revealedHifzAyahs.value
+    if (config.perPage) {
+      val nextHidden = ordered.firstOrNull { it !in current }
+      if (nextHidden != null) {
+        revealedHifzAyahs.value = current + nextHidden
+      } else {
+        onClick()
+      }
+    } else {
+      val bounds = pageDetailsFetcher.await().ayahBounds
+      val tapped = selectionHelper.ayahAt(x, y, bounds)
+      if (tapped != null && tapped in ordered) {
+        revealedHifzAyahs.value = if (tapped in current) current - tapped else current + tapped
+      } else {
+        onClick()
+      }
+    }
+  }
+
+  private suspend fun orderedPageAyahs(
+    config: LineHifzConfig = readingEventPresenter.hifzConfigFlow.value
+  ): List<SuraAyah> {
+    val all = pageDetailsFetcher.await().ayahBounds
+      .map { SuraAyah(it.sura, it.ayah) }
+      .distinct()
+    val start = config.scopeStart
+    val end = config.scopeEnd
+    if (start != null && end != null) {
+      val scoped = all.filter { it in start..end }
+      if (scoped.isNotEmpty()) {
+        return scoped
+      }
+    }
+    return all
   }
 
   suspend fun startSelection(x: Float, y: Float) {
@@ -303,7 +386,7 @@ class QuranLineByLinePresenter @Inject constructor(
   }
 
   private fun pageSelection(): Flow<ImmutableList<HighlightAyah>> {
-    return combine(
+    val baseHighlights = combine(
       bookmarksDao.bookmarksForPage(page),
       highlightsForPage(),
       readingEventPresenter.ayahSelectionFlow,
@@ -378,6 +461,64 @@ class QuranLineByLinePresenter @Inject constructor(
       val audioWordHighlights = HighlightAyah(HighlightType.AudioWord, wordHighlights, true)
 
       (colorHighlights + bookmarkHighlights + selectedHighlights + audioAyahHighlights + audioWordHighlights)
+        .filter { it.ayahHighlights.isNotEmpty() }
+    }
+
+    return combine(
+      baseHighlights,
+      readingEventPresenter.hifzConfigFlow,
+      revealedHifzAyahs
+    ) { base, hifzConfig, revealed ->
+      if (!hifzConfig.enabled) {
+        return@combine base.toImmutableList()
+      }
+      val pageDetails = pageDetailsFetcher.await()
+      val allOnPage = pageDetails.ayahBounds.map { SuraAyah(it.sura, it.ayah) }.distinct()
+      val scopeStart = hifzConfig.scopeStart
+      val scopeEnd = hifzConfig.scopeEnd
+      val ordered = if (scopeStart != null && scopeEnd != null) {
+        val scoped = allOnPage.filter { it in scopeStart..scopeEnd }
+        if (scoped.isNotEmpty()) scoped else allOnPage
+      } else {
+        allOnPage
+      }
+      val hiddenAyahs = ordered.filter { it !in revealed }.toSet()
+      val revealedCount = ordered.size - hiddenAyahs.size
+      readingEventPresenter.reportHifzProgress(
+        LineHifzProgress(
+          page = page,
+          revealedAyahs = revealedCount,
+          totalAyahs = ordered.size,
+          revealedWords = revealedCount
+        )
+      )
+      if (hiddenAyahs.isEmpty()) {
+        return@combine base.toImmutableList()
+      }
+
+      val coveredRects = if (hifzConfig.firstWordsCount > 0 && pageDetails.wordBounds.isNotEmpty()) {
+        val wordsByAyah = pageDetails.wordBounds.groupBy { SuraAyah(it.sura, it.ayah) }
+        val ayahRectsByAyah = pageDetails.ayahBounds.groupBy { SuraAyah(it.sura, it.ayah) }
+        hiddenAyahs.flatMap { ayah ->
+          val words = wordsByAyah[ayah]
+          if (!words.isNullOrEmpty()) {
+            words.drop(hifzConfig.firstWordsCount).map { it.asAyahHighlight() }
+          } else {
+            ayahRectsByAyah[ayah].orEmpty()
+          }
+        }
+      } else {
+        pageDetails.ayahBounds.filter { SuraAyah(it.sura, it.ayah) in hiddenAyahs }
+      }
+
+      val hifzHighlight = HighlightAyah(
+        HighlightType.HifzCover(
+          showAyahNumbers = hifzConfig.showAyahNumbers,
+          hiddenAyahs = hiddenAyahs
+        ),
+        coveredRects
+      )
+      (base + hifzHighlight)
         .filter { it.ayahHighlights.isNotEmpty() }
         .toImmutableList()
     }

@@ -4,15 +4,16 @@
     android:background="@drawable/search_widget_background"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="15dp">
+    android:padding="12dp">
 
   <ImageButton
       android:id="@+id/search_widget_icon_button"
       android:layout_width="0dp"
       android:layout_height="match_parent"
       android:layout_weight="1"
-      android:scaleType="centerInside"
       android:background="@android:color/transparent"
+      android:contentDescription="@string/app_name"
+      android:scaleType="centerInside"
       android:src="@drawable/icon" />
 
   <ImageButton
@@ -21,6 +22,7 @@
       android:layout_height="match_parent"
       android:layout_weight="1"
       android:background="@android:color/transparent"
+      android:contentDescription="@string/shortcut_search_long"
       android:src="@drawable/ic_ab_search" />
 
   <ImageButton
@@ -29,14 +31,25 @@
       android:layout_height="match_parent"
       android:layout_weight="1"
       android:background="@android:color/transparent"
+      android:contentDescription="@string/menu_jump_last_page"
       android:src="@drawable/ic_goto_quran" />
 
   <ImageButton
-      android:id="@+id/search_widget_btn_jump"
+      android:id="@+id/search_widget_btn_hifz"
       android:layout_width="0dp"
       android:layout_height="match_parent"
       android:layout_weight="1"
       android:background="@android:color/transparent"
-      android:src="@drawable/ic_baseline_arrow_upright_24" />
+      android:contentDescription="@string/shortcut_hifz_long"
+      android:src="@drawable/ic_hafiz_mode" />
+
+  <ImageButton
+      android:id="@+id/search_widget_btn_collections"
+      android:layout_width="0dp"
+      android:layout_height="match_parent"
+      android:layout_weight="1"
+      android:background="@android:color/transparent"
+      android:contentDescription="@string/shortcut_collections_long"
+      android:src="@drawable/ic_collection_24" />
 
 </LinearLayout>

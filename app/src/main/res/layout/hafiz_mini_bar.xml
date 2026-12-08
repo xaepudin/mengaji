@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.quran.labs.androidquran.view.DraggableMiniBarLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/hafiz_mini_bar"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:layout_gravity="bottom|center_horizontal"
-    android:layout_marginStart="12dp"
-    android:layout_marginEnd="12dp"
-    android:layout_marginBottom="14dp"
+    android:layout_gravity="top|left"
     android:animateLayoutChanges="true"
     android:background="@drawable/hafiz_mini_bar_background"
     android:clickable="true"
@@ -15,11 +12,23 @@
     android:focusable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="8dp"
+    android:paddingStart="4dp"
     android:paddingTop="4dp"
     android:paddingEnd="6dp"
     android:paddingBottom="4dp"
     android:visibility="gone">
+
+  <ImageView
+      android:id="@+id/hafiz_mini_drag_handle"
+      android:layout_width="18dp"
+      android:layout_height="34dp"
+      android:alpha="0.45"
+      android:contentDescription="@string/hafiz_bar_drag_handle"
+      android:paddingStart="3dp"
+      android:paddingEnd="1dp"
+      android:scaleType="centerInside"
+      android:src="@drawable/ic_drag_grip_24"
+      app:tint="@color/toolbar_icon_tint" />
 
   <TextView
       android:id="@+id/hafiz_mini_progress"
@@ -30,13 +39,24 @@
       android:contentDescription="@string/hafiz_mini_collapse"
       android:focusable="true"
       android:gravity="center"
-      android:minWidth="40dp"
-      android:paddingStart="8dp"
-      android:paddingEnd="8dp"
+      android:minWidth="36dp"
+      android:paddingStart="6dp"
+      android:paddingEnd="4dp"
       android:text="0/0"
       android:textColor="@color/toolbar_text"
       android:textSize="12.5sp"
       android:textStyle="bold" />
+
+  <ImageButton
+      android:id="@+id/hafiz_mini_collapse_toggle"
+      android:layout_width="28dp"
+      android:layout_height="34dp"
+      android:background="?attr/selectableItemBackgroundBorderless"
+      android:contentDescription="@string/hafiz_mini_collapse"
+      android:padding="4dp"
+      android:scaleType="centerInside"
+      android:src="@drawable/ic_chevron_right_24"
+      app:tint="@color/toolbar_icon_tint" />
 
   <LinearLayout
       android:id="@+id/hafiz_mini_actions_group"
@@ -117,28 +137,39 @@
         android:alpha="0.18"
         android:background="@color/toolbar_text" />
 
+    <ImageButton
+        android:id="@+id/hafiz_mini_log_review"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/hifz_tracker_log_review"
+        android:padding="7dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_check_circle_24"
+        app:tint="@color/toolbar_icon_tint" />
+
+    <ImageButton
+        android:id="@+id/hafiz_mini_options"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/hafiz_options_title"
+        android:padding="7dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_hafiz_tune"
+        app:tint="@color/toolbar_icon_tint" />
+
+    <ImageButton
+        android:id="@+id/hafiz_mini_close"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/hafiz_close"
+        android:padding="7dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_hafiz_close"
+        app:tint="@color/toolbar_icon_tint" />
+
   </LinearLayout>
 
-  <ImageButton
-      android:id="@+id/hafiz_mini_options"
-      android:layout_width="36dp"
-      android:layout_height="36dp"
-      android:background="?attr/selectableItemBackgroundBorderless"
-      android:contentDescription="@string/hafiz_options_title"
-      android:padding="7dp"
-      android:scaleType="centerInside"
-      android:src="@drawable/ic_hafiz_tune"
-      app:tint="@color/toolbar_icon_tint" />
-
-  <ImageButton
-      android:id="@+id/hafiz_mini_close"
-      android:layout_width="36dp"
-      android:layout_height="36dp"
-      android:background="?attr/selectableItemBackgroundBorderless"
-      android:contentDescription="@string/hafiz_close"
-      android:padding="7dp"
-      android:scaleType="centerInside"
-      android:src="@drawable/ic_hafiz_close"
-      app:tint="@color/toolbar_icon_tint" />
-
-</LinearLayout>
+</com.quran.labs.androidquran.view.DraggableMiniBarLayout>

@@ -6,6 +6,7 @@ import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
@@ -18,6 +19,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.quran.data.core.QuranInfo
+import com.quran.data.model.SuraAyah
 import com.quran.labs.androidquran.R
 import com.quran.labs.androidquran.data.QuranDisplayData
 import com.quran.labs.androidquran.ui.util.TypefaceManager
@@ -30,7 +32,9 @@ class AyahSearchAdapter(
   private val onResultClick: (AyahSearchResult) -> Unit,
   private val onCopyClick: ((AyahSearchResult) -> Unit)? = null,
   private val onAddToCollectionClick: ((AyahSearchResult) -> Unit)? = null,
-  private val onGroupOpenClick: ((AyahSearchResult) -> Unit)? = null
+  private val onGroupOpenClick: ((AyahSearchResult) -> Unit)? = null,
+  private val onGroupPlayClick: ((Int) -> Unit)? = null,
+  private val onHifzProgressChanged: ((revealed: Int, total: Int) -> Unit)? = null
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
   private val items = ArrayList<AyahSearchResult>()
@@ -38,6 +42,7 @@ class AyahSearchAdapter(
   private var rows: List<Row> = emptyList()
   private val groupRowPositions = ArrayList<Int>()
   private val expandedAyahIds = HashSet<Int>()
+  private val revealedHifzAyahIds = HashSet<Int>()
   private val arabicSpanCache = HashMap<Long, CharSequence>()
   private val translationSpanCache = HashMap<Int, CharSequence>()
   private val continuousArabicCache = HashMap<Int, CharSequence>()
@@ -45,6 +50,12 @@ class AyahSearchAdapter(
 
   private val highlightColor =
     ContextCompat.getColor(context, R.color.ayah_search_highlight)
+  private val mutedHintColor =
+    ContextCompat.getColor(context, R.color.text_hint_color)
+  private val metadataDefaultColor =
+    ContextCompat.getColor(context, R.color.sura_details_color)
+  private val metadataActiveColor =
+    ContextCompat.getColor(context, R.color.accent_navy_gold)
   private val quranTypeface by lazy { TypefaceManager.getMeQuranTypeface(context) }
 
   var showTranslation: Boolean = true
@@ -92,6 +103,105 @@ class AyahSearchAdapter(
       }
     }
 
+  var hifzModeEnabled: Boolean = false
+    set(value) {
+      if (field != value) {
+        field = value
+        if (!value) {
+          revealedHifzAyahIds.clear()
+        }
+        continuousArabicCache.clear()
+        continuousTranslationCache.clear()
+        if (rows.isNotEmpty()) {
+          notifyItemRangeChanged(0, rows.size)
+        }
+        notifyHifzProgress()
+      }
+    }
+
+  var hifzShowFirstWord: Boolean = false
+    set(value) {
+      if (field != value) {
+        field = value
+        continuousArabicCache.clear()
+        if (hifzModeEnabled && rows.isNotEmpty()) {
+          notifyItemRangeChanged(0, rows.size)
+        }
+      }
+    }
+
+  var activePlaybackAyah: SuraAyah? = null
+    set(value) {
+      if (field != value) {
+        val old = field
+        field = value
+        continuousArabicCache.clear()
+        if (rows.isNotEmpty()) {
+          if (showContinuous) {
+            rows.forEachIndexed { index, row ->
+              if (row is Row.Continuous) {
+                val touched = row.results.any { r ->
+                  (old != null && r.sura == old.sura && r.ayah == old.ayah) ||
+                    (value != null && r.sura == value.sura && r.ayah == value.ayah)
+                }
+                if (touched) {
+                  notifyItemChanged(index)
+                }
+              }
+            }
+          } else {
+            rows.forEachIndexed { index, row ->
+              if (row is Row.Result) {
+                val r = row.result
+                val touched = (old != null && r.sura == old.sura && r.ayah == old.ayah) ||
+                  (value != null && r.sura == value.sura && r.ayah == value.ayah)
+                if (touched) {
+                  notifyItemChanged(index)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+  fun revealAllHifz() {
+    if (!hifzModeEnabled) return
+    items.forEach { revealedHifzAyahIds.add(it.ayahId) }
+    continuousArabicCache.clear()
+    continuousTranslationCache.clear()
+    if (rows.isNotEmpty()) {
+      notifyItemRangeChanged(0, rows.size)
+    }
+    notifyHifzProgress()
+  }
+
+  fun hideAllHifz() {
+    if (!hifzModeEnabled) return
+    revealedHifzAyahIds.clear()
+    continuousArabicCache.clear()
+    continuousTranslationCache.clear()
+    if (rows.isNotEmpty()) {
+      notifyItemRangeChanged(0, rows.size)
+    }
+    notifyHifzProgress()
+  }
+
+  fun positionForAyah(sura: Int, ayah: Int): Int? {
+    rows.forEachIndexed { index, row ->
+      when (row) {
+        is Row.Result -> if (row.result.sura == sura && row.result.ayah == ayah) return index
+        is Row.Continuous -> if (row.results.any { it.sura == sura && it.ayah == ayah }) return index
+        is Row.GroupHeader -> Unit
+      }
+    }
+    return null
+  }
+
+  private fun notifyHifzProgress() {
+    onHifzProgressChanged?.invoke(revealedHifzAyahIds.size, items.size)
+  }
+
   fun submitItems(
     results: List<AyahSearchResult>,
     groupHeaders: Map<Int, AyahGroupHeader> = emptyMap()
@@ -104,7 +214,9 @@ class AyahSearchAdapter(
     continuousArabicCache.clear()
     continuousTranslationCache.clear()
     expandedAyahIds.clear()
+    revealedHifzAyahIds.clear()
     applyRows(buildRows())
+    notifyHifzProgress()
   }
 
   /**
@@ -200,6 +312,21 @@ class AyahSearchAdapter(
       holder.range.visibility = View.VISIBLE
       holder.range.text = header.range
     }
+    if (header.note.isNotBlank()) {
+      holder.note.visibility = View.VISIBLE
+      holder.note.text = header.note
+    } else {
+      holder.note.visibility = View.GONE
+      holder.note.text = null
+    }
+    val playCallback = onGroupPlayClick
+    if (playCallback != null) {
+      holder.playEntry.visibility = View.VISIBLE
+      holder.playEntry.setOnClickListener { playCallback(row.groupIndex) }
+    } else {
+      holder.playEntry.visibility = View.GONE
+      holder.playEntry.setOnClickListener(null)
+    }
     val openCallback = onGroupOpenClick
     val firstResult = row.firstResult
     if (openCallback != null && firstResult != null) {
@@ -227,6 +354,21 @@ class AyahSearchAdapter(
       } else {
         holder.groupRange.visibility = View.VISIBLE
         holder.groupRange.text = header.range
+      }
+      if (header.note.isNotBlank()) {
+        holder.groupNote.visibility = View.VISIBLE
+        holder.groupNote.text = header.note
+      } else {
+        holder.groupNote.visibility = View.GONE
+        holder.groupNote.text = null
+      }
+      val playCallback = onGroupPlayClick
+      if (playCallback != null) {
+        holder.playEntry.visibility = View.VISIBLE
+        holder.playEntry.setOnClickListener { playCallback(row.groupIndex) }
+      } else {
+        holder.playEntry.visibility = View.GONE
+        holder.playEntry.setOnClickListener(null)
       }
       val openHandler = onGroupOpenClick ?: onResultClick
       holder.openReader.setOnClickListener {
@@ -257,7 +399,23 @@ class AyahSearchAdapter(
     }
 
     holder.itemView.setOnClickListener {
-      results.firstOrNull()?.let(onResultClick)
+      if (hifzModeEnabled) {
+        val nextHidden = results.firstOrNull { it.ayahId !in revealedHifzAyahIds }
+        if (nextHidden != null) {
+          revealedHifzAyahIds.add(nextHidden.ayahId)
+        } else {
+          results.forEach { revealedHifzAyahIds.remove(it.ayahId) }
+        }
+        continuousArabicCache.remove(row.groupIndex)
+        continuousTranslationCache.remove(row.groupIndex)
+        val pos = holder.bindingAdapterPosition
+        if (pos != RecyclerView.NO_POSITION) {
+          notifyItemChanged(pos)
+        }
+        notifyHifzProgress()
+      } else {
+        results.firstOrNull()?.let(onResultClick)
+      }
     }
   }
 
@@ -309,13 +467,47 @@ class AyahSearchAdapter(
       holder.collectionAction.setOnClickListener(null)
     }
 
+    val isPlaying = activePlaybackAyah?.let { it.sura == result.sura && it.ayah == result.ayah } == true
+    val isCovered = hifzModeEnabled && result.ayahId !in revealedHifzAyahIds
+
+    holder.metadata.setTextColor(if (isPlaying) metadataActiveColor else metadataDefaultColor)
+
     holder.arabic.typeface = quranTypeface
-    holder.arabic.setTextSize(TypedValue.COMPLEX_UNIT_SP, arabicTextSizeSp)
-    val cacheKey = (result.ayahId.toLong() shl 32) xor (result.highlightRanges.hashCode().toLong() and 0xFFFFFFFFL)
-    holder.arabic.text = arabicSpanCache.getOrPut(cacheKey) { buildArabicText(result) }
+    if (isCovered) {
+      if (hifzShowFirstWord) {
+        holder.arabic.setTextSize(TypedValue.COMPLEX_UNIT_SP, arabicTextSizeSp)
+        holder.arabic.text = buildFirstWordCue(result.arabicText)
+      } else {
+        holder.arabic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        val prompt = SpannableString(context.getString(R.string.collection_reading_hifz_tap_to_reveal))
+        prompt.setSpan(
+          ForegroundColorSpan(mutedHintColor),
+          0,
+          prompt.length,
+          Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        holder.arabic.text = prompt
+      }
+    } else {
+      holder.arabic.setTextSize(TypedValue.COMPLEX_UNIT_SP, arabicTextSizeSp)
+      val cacheKey = (result.ayahId.toLong() shl 32) xor (result.highlightRanges.hashCode().toLong() and 0xFFFFFFFFL)
+      val baseArabic = arabicSpanCache.getOrPut(cacheKey) { buildArabicText(result) }
+      holder.arabic.text = if (isPlaying) {
+        SpannableString(baseArabic).apply {
+          setSpan(
+            BackgroundColorSpan(highlightColor),
+            0,
+            length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+          )
+        }
+      } else {
+        baseArabic
+      }
+    }
 
     val translation = result.translation
-    if (!showTranslation || translation.isNullOrEmpty()) {
+    if (!showTranslation || isCovered || translation.isNullOrEmpty()) {
       holder.translation.visibility = View.GONE
       holder.translation.setOnClickListener(null)
     } else {
@@ -337,7 +529,22 @@ class AyahSearchAdapter(
       }
     }
 
-    holder.itemView.setOnClickListener { onResultClick(result) }
+    holder.itemView.setOnClickListener {
+      if (hifzModeEnabled) {
+        if (result.ayahId in revealedHifzAyahIds) {
+          revealedHifzAyahIds.remove(result.ayahId)
+        } else {
+          revealedHifzAyahIds.add(result.ayahId)
+        }
+        val pos = holder.bindingAdapterPosition
+        if (pos != RecyclerView.NO_POSITION) {
+          notifyItemChanged(pos)
+        }
+        notifyHifzProgress()
+      } else {
+        onResultClick(result)
+      }
+    }
   }
 
   private fun resolveTranslationText(result: AyahSearchResult): CharSequence {
@@ -354,7 +561,33 @@ class AyahSearchAdapter(
       if (index > 0) {
         builder.append(" ")
       }
-      builder.append(result.arabicText.trim().replace('\n', ' '))
+      val isPlaying = activePlaybackAyah?.let { it.sura == result.sura && it.ayah == result.ayah } == true
+      val isCovered = hifzModeEnabled && result.ayahId !in revealedHifzAyahIds
+      val ayahStart = builder.length
+      if (isCovered) {
+        if (hifzShowFirstWord) {
+          builder.append(buildFirstWordCue(result.arabicText))
+        } else {
+          val maskStart = builder.length
+          builder.append("  ••••  ")
+          builder.setSpan(
+            ForegroundColorSpan(mutedHintColor),
+            maskStart,
+            builder.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+          )
+        }
+      } else {
+        builder.append(result.arabicText.trim().replace('\n', ' '))
+      }
+      if (isPlaying && builder.length > ayahStart) {
+        builder.setSpan(
+          BackgroundColorSpan(highlightColor),
+          ayahStart,
+          builder.length,
+          Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+      }
       builder.append("  ")
       val markerStart = builder.length
       builder.append("۝")
@@ -369,9 +602,25 @@ class AyahSearchAdapter(
     return builder
   }
 
+  private fun buildFirstWordCue(arabicText: String): CharSequence {
+    val words = arabicText.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val preview = words.take(2).joinToString(" ")
+    val builder = SpannableStringBuilder(preview)
+    val ellipsisStart = builder.length
+    builder.append(" …")
+    builder.setSpan(
+      ForegroundColorSpan(mutedHintColor),
+      ellipsisStart,
+      builder.length,
+      Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+    )
+    return builder
+  }
+
   private fun buildContinuousTranslations(results: List<AyahSearchResult>): CharSequence {
     val translations = SpannableStringBuilder()
     for (result in results) {
+      if (hifzModeEnabled && result.ayahId !in revealedHifzAyahIds) continue
       if (result.translation.isNullOrEmpty() && result.translationSpanned.isNullOrEmpty()) continue
       if (translations.isNotEmpty()) {
         translations.append(" ")
@@ -490,6 +739,8 @@ class AyahSearchAdapter(
   private class GroupHeaderViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
     val name: TextView = itemView.findViewById(R.id.reading_group_name)
     val range: TextView = itemView.findViewById(R.id.reading_group_range)
+    val note: TextView = itemView.findViewById(R.id.reading_group_note)
+    val playEntry: ImageButton = itemView.findViewById(R.id.reading_group_play)
     val openReader: ImageButton = itemView.findViewById(R.id.reading_group_open_reader)
   }
 
@@ -497,6 +748,8 @@ class AyahSearchAdapter(
     val groupHeader: View = itemView.findViewById(R.id.continuous_group_header)
     val groupName: TextView = itemView.findViewById(R.id.continuous_group_name)
     val groupRange: TextView = itemView.findViewById(R.id.continuous_group_range)
+    val groupNote: TextView = itemView.findViewById(R.id.continuous_group_note)
+    val playEntry: ImageButton = itemView.findViewById(R.id.continuous_play)
     val openReader: ImageButton = itemView.findViewById(R.id.continuous_open_reader)
     val arabic: TextView = itemView.findViewById(R.id.continuous_arabic)
     val translation: TextView = itemView.findViewById(R.id.continuous_translation)

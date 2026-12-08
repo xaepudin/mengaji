@@ -46,7 +46,29 @@
           android:textColor="@color/sura_details_color"
           android:textSize="12.5sp" />
 
+      <TextView
+          android:id="@+id/continuous_group_note"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="3dp"
+          android:textColor="@color/text_hint_color"
+          android:textSize="12.5sp"
+          android:textStyle="italic"
+          android:visibility="gone" />
+
     </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/continuous_play"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/collection_reading_play_entry"
+        android:padding="6dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_play_arrow_24"
+        android:visibility="gone"
+        app:tint="?attr/colorAccent" />
 
     <ImageButton
         android:id="@+id/continuous_open_reader"

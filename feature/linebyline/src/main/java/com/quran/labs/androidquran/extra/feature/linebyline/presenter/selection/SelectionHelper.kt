@@ -49,6 +49,22 @@ class SelectionHelper @Inject constructor() {
     return result
   }
 
+  fun ayahAt(x: Float, y: Float, highlights: List<AyahHighlight>): SuraAyah? {
+    val lineCalculation = lineCalculation ?: return null
+    val lineId = lineCalculation.lineIndexForY(y)
+    if (lineId < 0) return null
+    val exact = highlights.firstOrNull {
+      it.lineId == lineId &&
+        x >= (it.left * lineCalculation.width) &&
+        x <= (it.right * lineCalculation.width)
+    }
+    if (exact != null) return SuraAyah(exact.sura, exact.ayah)
+    return highlights
+      .filter { it.lineId == lineId && x < (it.right * lineCalculation.width) }
+      .map { SuraAyah(it.sura, it.ayah) }
+      .maxOrNull()
+  }
+
   fun endSelection() {
     currentSelectionPoint = null
   }
