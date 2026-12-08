@@ -286,6 +286,13 @@ class QuranListAdapter(
       count,
       count
     )
+    if (count > 0) {
+      holder.readButton.visibility = View.VISIBLE
+      holder.readButton.setOnClickListener { touchListener?.onReadCollection(element.collectionId) }
+    } else {
+      holder.readButton.visibility = View.GONE
+      holder.readButton.setOnClickListener(null)
+    }
     holder.itemView.setOnClickListener { touchListener?.onClick(element, pos) }
     holder.itemView.setOnLongClickListener { touchListener?.onLongClick(element, pos) ?: false }
   }
@@ -407,6 +414,7 @@ class QuranListAdapter(
   private inner class CollectionHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
     val name: TextView = itemView.findViewById(R.id.collection_name)
     val count: TextView = itemView.findViewById(R.id.collection_count)
+    val readButton: View = itemView.findViewById(R.id.collection_read_button)
   }
 
   private inner class CompactTagHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
@@ -423,6 +431,7 @@ class QuranListAdapter(
     fun onLongClick(row: QuranRow, position: Int): Boolean
     fun onOpenClicked(row: QuranRow, position: Int) = Unit
     fun onCreateCollection() = Unit
+    fun onReadCollection(collectionId: Long) = Unit
   }
 
   private companion object {

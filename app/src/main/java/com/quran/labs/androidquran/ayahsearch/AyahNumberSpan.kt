@@ -9,10 +9,12 @@ import android.text.style.ReplacementSpan
  * Draws the End of Ayah ornament with the Arabic-Indic ayah number centered
  * inside it. Fonts do not consistently place digits inside U+06DD via text
  * shaping, so the number is overlaid on the ornament here.
+ *
+ * Reuses static [Typeface] and [Paint] instances to avoid allocations during `getSize()` / `draw()`.
  */
 internal class AyahNumberSpan(private val number: String) : ReplacementSpan() {
-  private val marker = "\u06DD"
-  private val markerScale = 0.85f
+  private val markerPaint = Paint()
+  private val numberPaint = Paint()
 
   override fun getSize(
     paint: Paint,
@@ -21,8 +23,9 @@ internal class AyahNumberSpan(private val number: String) : ReplacementSpan() {
     end: Int,
     fm: Paint.FontMetricsInt?
   ): Int {
-    val markerPaint = Paint(paint).apply { textSize = paint.textSize * markerScale }
-    return markerPaint.measureText(marker).toInt()
+    markerPaint.set(paint)
+    markerPaint.textSize = paint.textSize * MARKER_SCALE
+    return markerPaint.measureText(MARKER).toInt()
   }
 
   override fun draw(
@@ -36,22 +39,28 @@ internal class AyahNumberSpan(private val number: String) : ReplacementSpan() {
     bottom: Int,
     paint: Paint
   ) {
-    val markerPaint = Paint(paint).apply { textSize = paint.textSize * markerScale }
-    val markerWidth = markerPaint.measureText(marker)
-    canvas.drawText(marker, x, y.toFloat(), markerPaint)
+    markerPaint.set(paint)
+    markerPaint.textSize = paint.textSize * MARKER_SCALE
+    val markerWidth = markerPaint.measureText(MARKER)
+    canvas.drawText(MARKER, x, y.toFloat(), markerPaint)
 
-    val numberPaint = Paint(paint).apply {
-      // me_quran's Arabic-Indic digits are decorative ayah-number glyphs
-      // with bars around them; use a normal Arabic typeface for the digit.
-      typeface = Typeface.create("sans-serif", Typeface.BOLD)
-      isFakeBoldText = true
-      textSize = paint.textSize * 0.52f
-      textAlign = Paint.Align.CENTER
-    }
+    numberPaint.set(paint)
+    numberPaint.typeface = BOLD_SANS_TYPEFACE
+    numberPaint.isFakeBoldText = true
+    numberPaint.textSize = paint.textSize * NUMBER_SCALE
+    numberPaint.textAlign = Paint.Align.CENTER
+
     val markerMetrics = markerPaint.fontMetrics
     val centerY = y + (markerMetrics.ascent + markerMetrics.descent) / 2f
     val numberMetrics = numberPaint.fontMetrics
     val numberBaseline = centerY - (numberMetrics.ascent + numberMetrics.descent) / 2f
     canvas.drawText(number, x + markerWidth / 2f, numberBaseline, numberPaint)
+  }
+
+  private companion object {
+    const val MARKER = "\u06DD"
+    const val MARKER_SCALE = 0.85f
+    const val NUMBER_SCALE = 0.52f
+    val BOLD_SANS_TYPEFACE: Typeface = Typeface.create("sans-serif", Typeface.BOLD)
   }
 }

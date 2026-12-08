@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="72dp"
+    android:minHeight="68dp"
     android:background="@drawable/quran_row_background"
     android:clickable="true"
     android:focusable="true"
@@ -11,7 +11,7 @@
     android:longClickable="true"
     android:orientation="horizontal"
     android:paddingStart="16dp"
-    android:paddingEnd="16dp">
+    android:paddingEnd="10dp">
 
   <ImageView
       android:id="@+id/collection_badge"
@@ -26,9 +26,11 @@
   <LinearLayout
       android:layout_width="0dp"
       android:layout_height="wrap_content"
-      android:layout_marginStart="16dp"
+      android:layout_marginStart="14dp"
       android:layout_weight="1"
-      android:orientation="vertical">
+      android:orientation="vertical"
+      android:paddingTop="10dp"
+      android:paddingBottom="10dp">
 
     <TextView
         android:id="@+id/collection_name"
@@ -40,15 +42,27 @@
         android:id="@+id/collection_count"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:textColor="@color/sura_details_color"
-        android:textSize="14sp" />
+        android:textSize="13.5sp" />
 
   </LinearLayout>
 
+  <ImageButton
+      android:id="@+id/collection_read_button"
+      android:layout_width="40dp"
+      android:layout_height="40dp"
+      android:background="?attr/selectableItemBackgroundBorderless"
+      android:contentDescription="@string/collection_read"
+      android:padding="8dp"
+      android:scaleType="centerInside"
+      android:src="@drawable/ic_collection_read_24"
+      android:visibility="gone"
+      app:tint="?attr/quranAccent" />
+
   <ImageView
-      android:layout_width="24dp"
-      android:layout_height="24dp"
+      android:layout_width="22dp"
+      android:layout_height="22dp"
       android:contentDescription="@null"
       android:src="@drawable/ic_chevron_right_24"
       app:tint="@color/sura_details_color" />

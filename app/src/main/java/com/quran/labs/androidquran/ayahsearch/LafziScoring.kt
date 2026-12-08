@@ -1,5 +1,7 @@
 package com.quran.labs.androidquran.ayahsearch
 
+import java.util.Arrays
+
 /**
  * Scoring helpers ported from Lafzi's `SearchUtil` and `HighlightUtil` (lafzi-android, GPL-3.0).
  *
@@ -18,15 +20,29 @@ object LafziScoring {
     if (sequence.isEmpty()) {
       return emptyList()
     }
-    val sorted = sequence.sorted()
-    val size = sorted.size
+    val arr = IntArray(sequence.size) { sequence[it] }
+    val result = longestContiguousSubsequenceInPlace(arr, arr.size, maxGap)
+    return result.asList()
+  }
+
+  /**
+   * Primitive fast path operating on `sequence[0 until size]`. Sorts the slice in-place and
+   * returns the longest contiguous subsequence as an [IntArray].
+   */
+  internal fun longestContiguousSubsequenceInPlace(
+    sequence: IntArray,
+    size: Int,
+    maxGap: Int
+  ): IntArray {
+    if (size <= 0) return IntArray(0)
+    Arrays.sort(sequence, 0, size)
     var start = 0
     var length = 0
     var maxStart = 0
     var maxLength = 0
 
     for (index in 0 until size - 1) {
-      if (sorted[index + 1] - sorted[index] > maxGap) {
+      if (sequence[index + 1] - sequence[index] > maxGap) {
         length = 0
         start = index + 1
       } else {
@@ -40,7 +56,7 @@ object LafziScoring {
 
     maxLength++
     val end = (maxStart + maxLength).coerceAtMost(size)
-    return sorted.subList(maxStart, end)
+    return sequence.copyOfRange(maxStart, end)
   }
 
   /**
@@ -65,6 +81,21 @@ object LafziScoring {
     return total / (size - 1)
   }
 
+  internal fun reciprocalDiffAverage(positions: IntArray): Double {
+    val size = positions.size
+    if (size == 1) return 1.0
+    if (size < 2) return 0.0
+
+    var total = 0.0
+    for (index in 0 until size - 1) {
+      val diff = positions[index + 1] - positions[index]
+      if (diff > 0) {
+        total += 1.0 / diff
+      }
+    }
+    return total / (size - 1)
+  }
+
   /**
    * Port of `HighlightUtil.longestHighlightLookforward`.
    *
@@ -78,22 +109,30 @@ object LafziScoring {
     if (highlightSequences.isEmpty()) {
       return emptyList()
     }
+    val arr = IntArray(highlightSequences.size) { highlightSequences[it] }
+    return longestHighlightLookforwardInPlace(arr, arr.size, minLength)
+  }
 
-    val sorted = highlightSequences.sorted()
-    val size = sorted.size
+  internal fun longestHighlightLookforwardInPlace(
+    highlightSequences: IntArray,
+    size: Int,
+    minLength: Int
+  ): List<IntRange> {
+    if (size <= 0) return emptyList()
+    Arrays.sort(highlightSequences, 0, size)
     if (size == 1) {
-      return listOf(sorted[0]..(sorted[0] + minLength))
+      return listOf(highlightSequences[0]..(highlightSequences[0] + minLength))
     }
 
     val results = ArrayList<IntRange>()
     var index = 0
     var next = 1
     while (index < size) {
-      while (next < size && sorted[next] - sorted[next - 1] <= minLength + 1) {
+      while (next < size && highlightSequences[next] - highlightSequences[next - 1] <= minLength + 1) {
         next++
       }
 
-      results += sorted[index]..sorted[next - 1]
+      results += highlightSequences[index]..highlightSequences[next - 1]
       index = next
       next++
     }

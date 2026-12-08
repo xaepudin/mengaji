@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/hafiz_mini_bar"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|center_horizontal"
+    android:layout_marginStart="12dp"
+    android:layout_marginEnd="12dp"
+    android:layout_marginBottom="14dp"
+    android:animateLayoutChanges="true"
+    android:background="@drawable/hafiz_mini_bar_background"
+    android:clickable="true"
+    android:elevation="6dp"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingTop="4dp"
+    android:paddingEnd="6dp"
+    android:paddingBottom="4dp"
+    android:visibility="gone">
+
+  <TextView
+      android:id="@+id/hafiz_mini_progress"
+      android:layout_width="wrap_content"
+      android:layout_height="34dp"
+      android:background="?attr/selectableItemBackgroundBorderless"
+      android:clickable="true"
+      android:contentDescription="@string/hafiz_mini_collapse"
+      android:focusable="true"
+      android:gravity="center"
+      android:minWidth="40dp"
+      android:paddingStart="8dp"
+      android:paddingEnd="8dp"
+      android:text="0/0"
+      android:textColor="@color/toolbar_text"
+      android:textSize="12.5sp"
+      android:textStyle="bold" />
+
+  <LinearLayout
+      android:id="@+id/hafiz_mini_actions_group"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+
+    <View
+        android:layout_width="1dp"
+        android:layout_height="18dp"
+        android:layout_marginStart="2dp"
+        android:layout_marginEnd="4dp"
+        android:alpha="0.18"
+        android:background="@color/toolbar_text" />
+
+    <ImageButton
+        android:id="@+id/hafiz_mini_hide_all"
+        android:layout_width="38dp"
+        android:layout_height="36dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/menu_hafiz_hide_all"
+        android:padding="7dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_hafiz_mode_on"
+        app:tint="@color/toolbar_icon_tint" />
+
+    <FrameLayout
+        android:id="@+id/hafiz_mini_first_word_container"
+        android:layout_width="38dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="2dp"
+        android:layout_marginEnd="2dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="@string/menu_hafiz_reveal_first_word"
+        android:focusable="true">
+
+      <ImageView
+          android:id="@+id/hafiz_mini_first_word_icon"
+          android:layout_width="22dp"
+          android:layout_height="22dp"
+          android:layout_gravity="center"
+          android:contentDescription="@null"
+          android:src="@drawable/ic_hafiz_mode_first_word"
+          app:tint="@color/toolbar_icon_tint" />
+
+      <TextView
+          android:id="@+id/hafiz_mini_first_word_badge"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_gravity="top|end"
+          android:layout_marginTop="2dp"
+          android:layout_marginEnd="2dp"
+          android:textColor="@color/accent_navy_gold"
+          android:textSize="9.5sp"
+          android:textStyle="bold"
+          android:visibility="gone" />
+
+    </FrameLayout>
+
+    <ImageButton
+        android:id="@+id/hafiz_mini_reveal_all"
+        android:layout_width="38dp"
+        android:layout_height="36dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/menu_hafiz_reveal_all"
+        android:padding="7dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_hafiz_mode"
+        app:tint="@color/toolbar_icon_tint" />
+
+    <View
+        android:layout_width="1dp"
+        android:layout_height="18dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
+        android:alpha="0.18"
+        android:background="@color/toolbar_text" />
+
+  </LinearLayout>
+
+  <ImageButton
+      android:id="@+id/hafiz_mini_options"
+      android:layout_width="36dp"
+      android:layout_height="36dp"
+      android:background="?attr/selectableItemBackgroundBorderless"
+      android:contentDescription="@string/hafiz_options_title"
+      android:padding="7dp"
+      android:scaleType="centerInside"
+      android:src="@drawable/ic_hafiz_tune"
+      app:tint="@color/toolbar_icon_tint" />
+
+  <ImageButton
+      android:id="@+id/hafiz_mini_close"
+      android:layout_width="36dp"
+      android:layout_height="36dp"
+      android:background="?attr/selectableItemBackgroundBorderless"
+      android:contentDescription="@string/hafiz_close"
+      android:padding="7dp"
+      android:scaleType="centerInside"
+      android:src="@drawable/ic_hafiz_close"
+      app:tint="@color/toolbar_icon_tint" />
+
+</LinearLayout>

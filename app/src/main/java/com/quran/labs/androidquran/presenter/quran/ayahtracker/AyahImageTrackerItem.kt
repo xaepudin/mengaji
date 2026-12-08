@@ -14,6 +14,7 @@ import com.quran.labs.androidquran.data.QuranDisplayData
 import com.quran.labs.androidquran.ui.helpers.QuranDisplayHelper
 import com.quran.labs.androidquran.ui.util.ImageAyahUtils
 import com.quran.labs.androidquran.util.QuranUtils
+import com.quran.labs.androidquran.view.HafizPageProgress
 import com.quran.labs.androidquran.view.HighlightingImageView
 import com.quran.page.common.data.AyahBounds
 import com.quran.page.common.data.AyahCoordinates
@@ -31,6 +32,7 @@ open class AyahImageTrackerItem @JvmOverloads constructor(
 ) : AyahTrackerItem(page) {
   @JvmField var coordinates: Map<String, List<AyahBounds>>? = null
   @JvmField var pageGlyphsCoords: PageGlyphsCoords? = null
+  private var cachedAyahBounds: RectF? = null
 
   override fun onSetPageBounds(pageCoordinates: PageCoordinates) {
     if (this.page == pageCoordinates.page) {
@@ -55,6 +57,7 @@ open class AyahImageTrackerItem @JvmOverloads constructor(
       val coordinates = ayahCoordinates.ayahCoordinates
       this.coordinates = coordinates
       this.pageGlyphsCoords = ayahCoordinates.glyphCoordinates
+      this.cachedAyahBounds = computeAyahBounds(coordinates)
       if (coordinates.isNotEmpty()) {
         ayahView.setAyahData(ayahCoordinates)
         ayahView.invalidate()
@@ -161,7 +164,7 @@ open class AyahImageTrackerItem @JvmOverloads constructor(
   override fun isPointOnPage(page: Int, x: Float, y: Float): Boolean {
     if (this.page != page) return false
     val (pgX, pgY) = ImageAyahUtils.getPageXY(x, y, ayahView) ?: return false
-    val bounds = pageGlyphsCoords?.pageBounds ?: getAyahBounds() ?: return false
+    val bounds = pageGlyphsCoords?.pageBounds ?: cachedAyahBounds ?: return false
     return bounds.contains(pgX, pgY)
   }
 
@@ -215,6 +218,16 @@ open class AyahImageTrackerItem @JvmOverloads constructor(
     return true
   }
 
+  override fun getHafizProgress(): HafizPageProgress = ayahView.hafizProgress
+
+  override fun setOnHafizProgressChangedListener(listener: ((HafizPageProgress) -> Unit)?) {
+    ayahView.setOnHafizProgressChangedListener(
+      listener?.let { callback ->
+        HighlightingImageView.OnHafizProgressChangedListener { progress -> callback(progress) }
+      }
+    )
+  }
+
   private fun getAyahAtPoint(page: Int, x: Float, y: Float): SuraAyah? {
     if (this.page != page) return null
     val pageXY = ImageAyahUtils.getPageXY(x, y, ayahView)
@@ -225,8 +238,7 @@ open class AyahImageTrackerItem @JvmOverloads constructor(
     return ImageAyahUtils.getAyahFromCoordinates(coordinates, ayahView, x, y)
   }
 
-  private fun getAyahBounds(): RectF? {
-    val coordinates = coordinates ?: return null
+  private fun computeAyahBounds(coordinates: Map<String, List<AyahBounds>>): RectF? {
     val bounds = RectF()
     coordinates.values.forEach { ayahBounds ->
       ayahBounds.forEach { bounds.union(it.bounds) }

@@ -24,17 +24,21 @@ allCollections:
 SELECT
   c._id AS _id,
   c.name AS name,
-  (SELECT COUNT(*) FROM collection_entries e WHERE e.collection_id = c._id) AS entry_count
+  COUNT(e._id) AS entry_count
 FROM collections c
+LEFT JOIN collection_entries e ON e.collection_id = c._id
+GROUP BY c._id
 ORDER BY c.name COLLATE NOCASE ASC;
 
 collectionById:
 SELECT
   c._id AS _id,
   c.name AS name,
-  (SELECT COUNT(*) FROM collection_entries e WHERE e.collection_id = c._id) AS entry_count
+  COUNT(e._id) AS entry_count
 FROM collections c
-WHERE c._id = ?;
+LEFT JOIN collection_entries e ON e.collection_id = c._id
+WHERE c._id = ?
+GROUP BY c._id;
 
 entriesForCollection:
 SELECT
@@ -49,6 +53,12 @@ SELECT
 FROM collection_entries
 WHERE collection_id = ?
 ORDER BY position ASC, _id ASC;
+
+collectionIdsContainingAyah:
+SELECT DISTINCT collection_id
+FROM collection_entries
+WHERE (start_sura < :sura OR (start_sura = :sura AND start_ayah <= :ayah))
+  AND (end_sura > :sura OR (end_sura = :sura AND end_ayah >= :ayah));
 
 insertCollection:
 INSERT INTO collections(name, created_at, updated_at)
@@ -83,8 +93,18 @@ INSERT INTO collection_entries(
 )
 VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
+shiftPositionsFrom:
+UPDATE collection_entries
+SET position = position + 1
+WHERE collection_id = ? AND position >= ?;
+
 renameEntry:
 UPDATE collection_entries SET name = ? WHERE _id = ?;
+
+updateEntryRange:
+UPDATE collection_entries
+SET name = ?, start_sura = ?, start_ayah = ?, end_sura = ?, end_ayah = ?
+WHERE _id = ?;
 
 deleteEntry:
 DELETE FROM collection_entries WHERE _id = ?;

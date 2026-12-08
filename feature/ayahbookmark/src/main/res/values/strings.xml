@@ -47,4 +47,5 @@
   <string name="ayahbookmark_tag_name_reserved">“%1$s” is a reserved name.</string>
   <string name="ayahbookmark_tag_name_empty">Tag names can’t be empty.</string>
   <string name="ayahbookmark_tag_name_too_long">Tag name is too long.</string>
+  <string name="ayahbookmark_collection_added_badge">Added</string>
 </resources>

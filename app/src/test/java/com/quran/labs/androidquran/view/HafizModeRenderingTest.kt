@@ -13,6 +13,7 @@ import com.google.common.truth.Truth.assertThat
 import com.quran.data.model.AyahGlyph.AyahEndGlyph
 import com.quran.data.model.AyahGlyph.WordGlyph
 import com.quran.data.model.SuraAyah
+import com.quran.labs.androidquran.data.HafizCoverStyle
 import com.quran.page.common.data.AyahBounds
 import com.quran.page.common.data.AyahCoordinates
 import com.quran.page.common.data.PageCoordinates
@@ -102,6 +103,33 @@ class HafizModeRenderingTest {
 
     val covered = draw(imageView)
     assertThat(pixelAt(covered, 20, 25)).isNotEqualTo(Color.RED)
+  }
+
+  @Test
+  fun `subtle tint cover style draws a translucent overlay over hidden ayahs`() {
+    val imageView = imageView(ayahCoordinates())
+    imageView.setHafizModeEnabled(true, false, true, 0, HafizCoverStyle.BLANK)
+    val blankCovered = draw(imageView)
+    val blankPixel = pixelAt(blankCovered, 100, 100)
+
+    imageView.setHafizModeEnabled(true, false, true, 0, HafizCoverStyle.SUBTLE_TINT)
+    val tintCovered = draw(imageView)
+    val tintPixel = pixelAt(tintCovered, 100, 100)
+
+    assertThat(tintPixel).isNotEqualTo(Color.RED)
+    assertThat(tintPixel).isNotEqualTo(blankPixel)
+  }
+
+  @Test
+  fun `hafiz progress updates as ayahs are revealed`() {
+    val imageView = imageView(ayahCoordinatesWithWordRows())
+    imageView.setHafizModeEnabled(true, true, true, 0)
+
+    assertThat(imageView.hafizProgress.revealedAyahs).isEqualTo(0)
+    assertThat(imageView.hafizProgress.totalAyahs).isEqualTo(1)
+
+    imageView.revealNextHafizPageAyah()
+    assertThat(imageView.hafizProgress.revealedAyahs).isEqualTo(1)
   }
 
   private fun imageView(ayahCoordinates: AyahCoordinates): HighlightingImageView {

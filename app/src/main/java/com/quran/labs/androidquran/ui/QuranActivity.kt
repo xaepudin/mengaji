@@ -1,7 +1,5 @@
 package com.quran.labs.androidquran.ui
 
-import android.app.SearchManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
@@ -18,7 +16,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AlertDialog.Builder
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.view.ActionMode
-import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -38,7 +35,6 @@ import com.quran.labs.androidquran.HelpActivity
 import com.quran.labs.androidquran.QuranApplication
 import com.quran.labs.androidquran.QuranPreferenceActivity
 import com.quran.labs.androidquran.R
-import com.quran.labs.androidquran.SearchActivity
 import com.quran.labs.androidquran.ShortcutsActivity
 import com.quran.labs.androidquran.ayahsearch.AyahSearchActivity
 import com.quran.labs.androidquran.data.Constants
@@ -96,7 +92,6 @@ class QuranActivity : AppCompatActivity(),
   private var showedTranslationUpgradeDialog = false
   private var isRtl = false
   private var isPaused = false
-  private var searchItem: MenuItem? = null
   private var supportActionMode: ActionMode? = null
   private val compositeDisposable = CompositeDisposable()
   private val latestPageFlow: Flow<Int> by lazy {
@@ -118,7 +113,6 @@ class QuranActivity : AppCompatActivity(),
   }
 
   private var backStackListener: FragmentManager.OnBackStackChangedListener? = null
-  private lateinit var searchItemCollapserCallback: OnBackPressedCallback
   private lateinit var supportActionModeClearingCallback: OnBackPressedCallback
 
   @Inject lateinit var quranNavigator: QuranNavigator
@@ -283,19 +277,6 @@ class QuranActivity : AppCompatActivity(),
       supportFragmentManager.addOnBackStackChangedListener(listener)
     }
 
-    // collapse the search view if it's expanded on back press
-    val searchItemExpanded = searchItem?.isActionViewExpanded ?: false
-    searchItemCollapserCallback = object : OnBackPressedCallback(searchItemExpanded) {
-      override fun handleOnBackPressed() {
-        val searchItem = searchItem
-        if (searchItem != null && searchItem.isActionViewExpanded) {
-          searchItem.collapseActionView()
-        }
-        // once it's collapsed, disable it
-        isEnabled = false
-      }
-    }
-
     // clear the action mode if it's active on back press
     val supportActionModeEnabled = supportActionMode != null
     supportActionModeClearingCallback = object : OnBackPressedCallback(supportActionModeEnabled) {
@@ -313,26 +294,6 @@ class QuranActivity : AppCompatActivity(),
     super.onCreateOptionsMenu(menu)
     val inflater = menuInflater
     inflater.inflate(R.menu.home_menu, menu)
-    searchItem = menu.findItem(R.id.search)
-    searchItem?.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
-      override fun onMenuItemActionExpand(item: MenuItem): Boolean {
-        searchItemCollapserCallback.isEnabled = true
-        return true
-      }
-
-      override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
-        searchItemCollapserCallback.isEnabled = false
-        return true
-      }
-    })
-    val searchView = searchItem?.actionView as SearchView
-    val searchManager = getSystemService(Context.SEARCH_SERVICE) as SearchManager
-    searchView.queryHint = getString(R.string.search_hint)
-    searchView.setSearchableInfo(
-        searchManager.getSearchableInfo(
-            ComponentName(this, SearchActivity::class.java)
-        )
-    )
 
     // Add additional injected screens (if any)
     extraScreens
@@ -350,7 +311,7 @@ class QuranActivity : AppCompatActivity(),
       R.id.last_page -> {
         jumpToLastPage()
       }
-      R.id.ayah_search -> {
+      R.id.search -> {
         startActivity(Intent(this, AyahSearchActivity::class.java))
       }
       R.id.help -> {

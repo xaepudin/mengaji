@@ -55,4 +55,26 @@ class TranslationTextsQueryTest {
   fun `empty id list returns an empty map`() {
     assertThat(DatabaseHandler.readTranslationTexts(database, emptyList())).isEmpty()
   }
+
+  @Test
+  fun `reads translation texts across multiple chunked batches`() {
+    database.beginTransaction()
+    try {
+      for (id in 100..700) {
+        database.execSQL(
+          "INSERT INTO verses(rowid, sura, ayah, text) VALUES ($id, 2, $id, 'ayah-$id')"
+        )
+      }
+      database.setTransactionSuccessful()
+    } finally {
+      database.endTransaction()
+    }
+
+    val ids = (100..700).toList()
+    val result = DatabaseHandler.readTranslationTexts(database, ids)
+
+    assertThat(result).hasSize(ids.size)
+    assertThat(result[100]).isEqualTo("ayah-100")
+    assertThat(result[700]).isEqualTo("ayah-700")
+  }
 }

@@ -15,6 +15,65 @@
       app:title="@string/quran_collections"
       app:titleTextColor="@color/toolbar_text" />
 
+  <LinearLayout
+      android:id="@+id/collection_summary_card"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="12dp"
+      android:layout_marginTop="10dp"
+      android:layout_marginEnd="12dp"
+      android:layout_marginBottom="4dp"
+      android:background="@drawable/ayah_search_result_background"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="16dp"
+      android:paddingTop="12dp"
+      android:paddingEnd="12dp"
+      android:paddingBottom="12dp"
+      android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+      <TextView
+          android:id="@+id/collection_summary_stats"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:textColor="@color/text_primary"
+          android:textSize="14.5sp"
+          android:textStyle="bold" />
+
+      <TextView
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="2dp"
+          android:text="@string/collection_reorder_hint"
+          android:textColor="@color/sura_details_color"
+          android:textSize="12sp" />
+
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/collection_summary_read"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:layout_marginStart="10dp"
+        android:background="@drawable/chip_selected_background"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:text="@string/collection_read"
+        android:textColor="?attr/colorAccent"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+  </LinearLayout>
+
   <FrameLayout
       android:layout_width="match_parent"
       android:layout_height="0dp"
@@ -26,7 +85,7 @@
         android:layout_height="match_parent"
         android:clipToPadding="false"
         android:paddingTop="4dp"
-        android:paddingBottom="16dp" />
+        android:paddingBottom="88dp" />
 
     <LinearLayout
         android:id="@+id/empty_entries"
@@ -38,8 +97,8 @@
         android:visibility="gone">
 
       <ImageView
-          android:layout_width="64dp"
-          android:layout_height="64dp"
+          android:layout_width="56dp"
+          android:layout_height="56dp"
           android:alpha="0.35"
           android:contentDescription="@null"
           android:src="@drawable/ic_collection_read_24"
@@ -51,10 +110,38 @@
           android:layout_marginTop="12dp"
           android:gravity="center"
           android:text="@string/collection_entries_empty"
-          android:textColor="@color/text_hint_color"
-          android:textSize="15sp" />
+          android:textColor="@color/sura_details_color"
+          android:textSize="14.5sp" />
+
+      <TextView
+          android:id="@+id/empty_add_entry_button"
+          android:layout_width="wrap_content"
+          android:layout_height="40dp"
+          android:layout_marginTop="16dp"
+          android:background="@drawable/chip_selected_background"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:paddingStart="18dp"
+          android:paddingEnd="18dp"
+          android:text="@string/collection_add_ayah_range"
+          android:textColor="?attr/colorAccent"
+          android:textSize="13.5sp"
+          android:textStyle="bold" />
 
     </LinearLayout>
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/add_entry_fab"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:contentDescription="@string/collection_add_ayah_range"
+        android:src="@drawable/ic_add_24"
+        app:backgroundTint="?attr/quranAccent"
+        app:tint="@android:color/white" />
 
   </FrameLayout>
 

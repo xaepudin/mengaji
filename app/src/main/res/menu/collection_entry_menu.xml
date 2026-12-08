@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
   <item
+      android:id="@+id/action_open_entry"
+      android:title="@string/collection_open_in_reader" />
+  <item
       android:id="@+id/action_rename_entry"
       android:title="@string/collection_entry_rename" />
+  <item
+      android:id="@+id/action_edit_entry_range"
+      android:title="@string/collection_entry_edit_range" />
   <item
       android:id="@+id/action_delete_entry"
       android:title="@string/collection_entry_delete" />

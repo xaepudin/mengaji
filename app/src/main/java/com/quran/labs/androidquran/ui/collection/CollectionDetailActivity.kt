@@ -2,14 +2,20 @@ package com.quran.labs.androidquran.ui.collection
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
@@ -19,6 +25,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.snackbar.Snackbar
+import com.quran.data.core.QuranInfo
 import com.quran.labs.androidquran.QuranApplication
 import com.quran.labs.androidquran.QuranDataActivity
 import com.quran.labs.androidquran.R
@@ -33,13 +42,14 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.launch
 
 /**
- * Shows the named entries of one [AyahCollection]. Entries can be reordered by long-press
- * dragging, renamed or deleted from their overflow menu, and opened in the reader with the saved
- * ayah range highlighted.
+ * Shows the named entries of one [AyahCollection]. Entries can be reordered by dragging the drag
+ * handle or long-pressing, swiped to delete with Undo, added/edited via the Surah & Ayah range
+ * picker, and opened in the reader with the saved ayah range highlighted.
  */
 class CollectionDetailActivity : AppCompatActivity() {
 
   @Inject lateinit var collectionDao: AyahCollectionDao
+  @Inject lateinit var quranInfo: QuranInfo
   @Inject lateinit var quranDisplayData: QuranDisplayData
   @Inject lateinit var quranNavigatorFactory: QuranNavigator.Factory
   @Inject lateinit var quranSettings: QuranSettings
@@ -47,11 +57,18 @@ class CollectionDetailActivity : AppCompatActivity() {
 
   private val quranNavigator by lazy { quranNavigatorFactory.create(this) }
 
+  private lateinit var rootView: View
   private lateinit var adapter: CollectionEntriesAdapter
   private lateinit var entriesList: RecyclerView
+  private lateinit var summaryCard: View
+  private lateinit var summaryStats: TextView
   private lateinit var emptyView: View
+  private lateinit var addFab: FloatingActionButton
+  private lateinit var itemTouchHelper: ItemTouchHelper
   private var collectionId: Long = -1
   private var collection: AyahCollection? = null
+  private var isDragging = false
+  private var didMoveDuringDrag = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -70,28 +87,56 @@ class CollectionDetailActivity : AppCompatActivity() {
     setSupportActionBar(toolbar)
     supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
+    rootView = findViewById(R.id.root)
     entriesList = findViewById(R.id.entries_list)
+    summaryCard = findViewById(R.id.collection_summary_card)
+    summaryStats = findViewById(R.id.collection_summary_stats)
     emptyView = findViewById(R.id.empty_entries)
+    addFab = findViewById(R.id.add_entry_fab)
+
+    findViewById<View>(R.id.collection_summary_read).setOnClickListener {
+      startActivity(CollectionReadingActivity.intent(this, collectionId))
+    }
+    findViewById<View>(R.id.empty_add_entry_button).setOnClickListener {
+      showAddRangeDialog()
+    }
+    addFab.setOnClickListener {
+      showAddRangeDialog()
+    }
+
     adapter = CollectionEntriesAdapter(
+      quranInfo = quranInfo,
       quranDisplayData = quranDisplayData,
       onClick = ::openEntry,
       onRename = { entry ->
         CollectionDialogs.showRenameEntry(this, collectionDao, entry)
       },
+      onEditRange = { entry ->
+        CollectionDialogs.showRangeEntryDialog(
+          activity = this,
+          dao = collectionDao,
+          quranInfo = quranInfo,
+          quranDisplayData = quranDisplayData,
+          collectionId = collectionId,
+          existingEntry = entry
+        )
+      },
       onDelete = { entry ->
         CollectionDialogs.showDeleteEntry(this, collectionDao, entry)
+      },
+      onStartDrag = { holder ->
+        itemTouchHelper.startDrag(holder)
       }
     )
     entriesList.layoutManager = LinearLayoutManager(this)
     entriesList.adapter = adapter
-    setupReorder()
+    setupReorderAndSwipe()
 
-    val root = findViewById<View>(R.id.root)
-    ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
+    ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, windowInsets ->
       val insets = windowInsets.getInsets(
         WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
       )
-      root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+      rootView.updateLayoutParams<ViewGroup.MarginLayoutParams> {
         topMargin = insets.top
         leftMargin = insets.left
         rightMargin = insets.right
@@ -100,8 +145,9 @@ class CollectionDetailActivity : AppCompatActivity() {
         entriesList.paddingLeft,
         entriesList.paddingTop,
         entriesList.paddingRight,
-        insets.bottom + dp(16)
+        insets.bottom + dp(88)
       )
+      (addFab.layoutParams as? FrameLayout.LayoutParams)?.bottomMargin = insets.bottom + dp(16)
       windowInsets
     }
 
@@ -144,6 +190,16 @@ class CollectionDetailActivity : AppCompatActivity() {
     }
   }
 
+  private fun showAddRangeDialog() {
+    CollectionDialogs.showRangeEntryDialog(
+      activity = this,
+      dao = collectionDao,
+      quranInfo = quranInfo,
+      quranDisplayData = quranDisplayData,
+      collectionId = collectionId
+    )
+  }
+
   private fun observeCollection() {
     lifecycleScope.launch {
       repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -159,20 +215,74 @@ class CollectionDetailActivity : AppCompatActivity() {
         }
         launch {
           collectionDao.entriesFlow(collectionId).collect { entries ->
-            adapter.submitList(entries)
-            emptyView.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
+            if (!isDragging) {
+              adapter.submitList(entries)
+            }
+            updateSummary(entries)
           }
         }
       }
     }
   }
 
-  private fun setupReorder() {
+  private fun updateSummary(entries: List<AyahCollectionEntry>) {
+    if (entries.isEmpty()) {
+      summaryCard.visibility = View.GONE
+      emptyView.visibility = View.VISIBLE
+      return
+    }
+    summaryCard.visibility = View.VISIBLE
+    emptyView.visibility = View.GONE
+    val totalAyahs = entries.sumOf { entry ->
+      CollectionDialogs.countAyahsInRange(
+        quranInfo,
+        entry.startSura,
+        entry.startAyah,
+        entry.endSura,
+        entry.endAyah
+      )
+    }
+    val entriesText = resources.getQuantityString(
+      R.plurals.collection_entry_count,
+      entries.size,
+      entries.size
+    )
+    val ayahsText = resources.getQuantityString(
+      R.plurals.collection_ayah_count,
+      totalAyahs,
+      totalAyahs
+    )
+    summaryStats.text = "$entriesText · $ayahsText"
+  }
+
+  private fun setupReorderAndSwipe() {
+    val deleteBackground = ColorDrawable(
+      ContextCompat.getColor(this, R.color.swipe_delete_background)
+    )
+    val deleteIcon = ContextCompat.getDrawable(this, R.drawable.ic_delete_24)?.mutate()?.apply {
+      setTint(ContextCompat.getColor(this@CollectionDetailActivity, android.R.color.white))
+    }
+
     val callback = object : ItemTouchHelper.SimpleCallback(
       ItemTouchHelper.UP or ItemTouchHelper.DOWN,
-      0
+      ItemTouchHelper.START or ItemTouchHelper.END
     ) {
       override fun isLongPressDragEnabled(): Boolean = true
+
+      override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+        super.onSelectedChanged(viewHolder, actionState)
+        if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && viewHolder != null) {
+          isDragging = true
+          didMoveDuringDrag = false
+          viewHolder.itemView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+          viewHolder.itemView.animate()
+            .scaleX(1.02f)
+            .scaleY(1.02f)
+            .translationZ(dp(8).toFloat())
+            .setDuration(140)
+            .start()
+        }
+      }
 
       override fun onMove(
         recyclerView: RecyclerView,
@@ -185,17 +295,108 @@ class CollectionDetailActivity : AppCompatActivity() {
           return false
         }
         adapter.moveItem(from, to)
+        didMoveDuringDrag = true
         return true
       }
 
-      override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
+      override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+        val position = viewHolder.bindingAdapterPosition
+        val entry = adapter.getEntryAt(position) ?: return
+        deleteEntryWithUndo(entry)
+      }
+
+      override fun onChildDraw(
+        c: Canvas,
+        recyclerView: RecyclerView,
+        viewHolder: RecyclerView.ViewHolder,
+        dX: Float,
+        dY: Float,
+        actionState: Int,
+        isCurrentlyActive: Boolean
+      ) {
+        if (actionState == ItemTouchHelper.ACTION_STATE_SWIPE && dX != 0f) {
+          val itemView = viewHolder.itemView
+          val margin = dp(12)
+          if (dX > 0) {
+            deleteBackground.setBounds(
+              itemView.left + margin,
+              itemView.top + dp(4),
+              (itemView.left + dX.toInt()).coerceAtMost(itemView.right - margin),
+              itemView.bottom - dp(4)
+            )
+          } else {
+            deleteBackground.setBounds(
+              (itemView.right + dX.toInt()).coerceAtLeast(itemView.left + margin),
+              itemView.top + dp(4),
+              itemView.right - margin,
+              itemView.bottom - dp(4)
+            )
+          }
+          deleteBackground.draw(c)
+
+          deleteIcon?.let { icon ->
+            val iconSize = icon.intrinsicHeight
+            val iconTop = itemView.top + (itemView.height - iconSize) / 2
+            val iconMargin = dp(24)
+            val iconLeft: Int
+            val iconRight: Int
+            if (dX > 0) {
+              iconLeft = itemView.left + iconMargin
+              iconRight = iconLeft + iconSize
+            } else {
+              iconRight = itemView.right - iconMargin
+              iconLeft = iconRight - iconSize
+            }
+            icon.setBounds(iconLeft, iconTop, iconRight, iconTop + iconSize)
+            icon.draw(c)
+          }
+        }
+        super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
+      }
 
       override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
         super.clearView(recyclerView, viewHolder)
-        persistOrder()
+        viewHolder.itemView.animate()
+          .scaleX(1f)
+          .scaleY(1f)
+          .translationZ(0f)
+          .setDuration(140)
+          .start()
+        val shouldPersist = didMoveDuringDrag
+        isDragging = false
+        didMoveDuringDrag = false
+        if (shouldPersist) {
+          adapter.refreshPositionNumbers()
+          persistOrder()
+        }
       }
     }
-    ItemTouchHelper(callback).attachToRecyclerView(entriesList)
+    itemTouchHelper = ItemTouchHelper(callback)
+    itemTouchHelper.attachToRecyclerView(entriesList)
+  }
+
+  private fun deleteEntryWithUndo(entry: AyahCollectionEntry) {
+    lifecycleScope.launch {
+      collectionDao.deleteEntry(entry.id)
+      Snackbar.make(
+        rootView,
+        getString(R.string.collection_entry_removed, entry.name),
+        Snackbar.LENGTH_LONG
+      )
+        .setAnchorView(addFab)
+        .setAction(R.string.undo) {
+          lifecycleScope.launch {
+            collectionDao.restoreEntry(
+              collectionId = entry.collectionId,
+              name = entry.name,
+              start = entry.start,
+              end = entry.end,
+              position = entry.position
+            )
+          }
+        }
+        .show()
+    }
   }
 
   private fun persistOrder() {

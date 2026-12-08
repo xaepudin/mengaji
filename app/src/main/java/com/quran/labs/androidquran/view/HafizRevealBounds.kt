@@ -80,32 +80,52 @@ object HafizRevealBounds {
   ): List<RectF> {
     val ayahGlyphs = glyphs.glyphsByAyah[ayah] ?: return emptyList()
     val words = glyphWords(glyphs, ayah)
+    val out = ArrayList<RectF>()
+    appendGlyphCoveredBounds(
+      ayahGlyphs = ayahGlyphs,
+      words = words,
+      lineBounds = glyphs.lineBounds,
+      revealedWords = revealedWords,
+      showAyahNumber = showAyahNumber,
+      out = out
+    )
+    return out
+  }
+
+  internal fun appendGlyphCoveredBounds(
+    ayahGlyphs: List<GlyphCoords>,
+    words: List<GlyphCoords>,
+    lineBounds: Map<Int, RectF>,
+    revealedWords: Int,
+    showAyahNumber: Boolean,
+    out: MutableList<RectF>
+  ) {
     if (words.isEmpty() || revealedWords >= words.size) {
-      return emptyList()
+      return
     }
 
     // everything after the last revealed word (in reading order) is still hidden
     val lastRevealedPosition =
       if (revealedWords <= 0) -1 else words[revealedWords - 1].glyph.position
     val hiddenByLine = LinkedHashMap<Int, RectF>()
-    ayahGlyphs.forEach { glyph ->
+    for (glyph in ayahGlyphs) {
       if (glyph.glyph.position <= lastRevealedPosition) {
-        return@forEach
+        continue
       }
       if (showAyahNumber && glyph.glyph is AyahEndGlyph) {
-        return@forEach
+        continue
       }
-      val lineBounds = hiddenByLine[glyph.line]
-      if (lineBounds == null) {
+      val existing = hiddenByLine[glyph.line]
+      if (existing == null) {
         hiddenByLine[glyph.line] = RectF(glyph.bounds)
       } else {
-        lineBounds.union(glyph.bounds)
+        existing.union(glyph.bounds)
       }
     }
 
-    return hiddenByLine.map { (line, bounds) ->
-      alignWithPageLines(glyphs.lineBounds, line, bounds)
-      bounds
+    for ((line, bounds) in hiddenByLine) {
+      alignWithPageLines(lineBounds, line, bounds)
+      out.add(bounds)
     }
   }
 
@@ -116,26 +136,45 @@ object HafizRevealBounds {
     revealedWords: Int,
     showAyahNumber: Boolean
   ): List<RectF> {
+    val out = ArrayList<RectF>()
+    appendWordCoveredBounds(
+      rows = rows,
+      pageLineBounds = computePageLineBounds(coordinates.ayahCoordinates),
+      revealedWords = revealedWords,
+      showAyahNumber = showAyahNumber,
+      out = out
+    )
+    return out
+  }
+
+  internal fun appendWordCoveredBounds(
+    rows: List<AyahBounds>,
+    pageLineBounds: Map<Int, RectF>,
+    revealedWords: Int,
+    showAyahNumber: Boolean,
+    out: MutableList<RectF>
+  ) {
     // the last row of an ayah in the ayahinfo database is its ayah number marker
-    val words = if (showAyahNumber) rows.dropLast(1) else rows
-    if (words.isEmpty() || revealedWords >= words.size) {
-      return emptyList()
+    val limit = if (showAyahNumber) rows.size - 1 else rows.size
+    val startIndex = maxOf(0, revealedWords)
+    if (limit <= 0 || startIndex >= limit) {
+      return
     }
 
-    val pageLineBounds = pageLineBounds(coordinates.ayahCoordinates)
     val hiddenByLine = LinkedHashMap<Int, RectF>()
-    words.drop(maxOf(0, revealedWords)).forEach { word ->
-      val lineBounds = hiddenByLine[word.line]
-      if (lineBounds == null) {
+    for (i in startIndex until limit) {
+      val word = rows[i]
+      val existing = hiddenByLine[word.line]
+      if (existing == null) {
         hiddenByLine[word.line] = RectF(word.bounds)
       } else {
-        lineBounds.union(word.bounds)
+        existing.union(word.bounds)
       }
     }
 
-    return hiddenByLine.map { (line, bounds) ->
+    for ((line, bounds) in hiddenByLine) {
       alignWithPageLines(pageLineBounds, line, bounds)
-      bounds
+      out.add(bounds)
     }
   }
 
@@ -156,7 +195,9 @@ object HafizRevealBounds {
     }
   }
 
-  private fun pageLineBounds(ayahCoordinates: Map<String, List<AyahBounds>>): Map<Int, RectF> {
+  internal fun computePageLineBounds(
+    ayahCoordinates: Map<String, List<AyahBounds>>
+  ): Map<Int, RectF> {
     val result = HashMap<Int, RectF>()
     ayahCoordinates.values.forEach { ayahBounds ->
       ayahBounds.forEach { bound ->

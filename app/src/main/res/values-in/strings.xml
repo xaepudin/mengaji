@@ -403,4 +403,75 @@
     <item quantity="other">Tag</item>
   </plurals>
   <string name="search_key">Tekan tombol pencarian untuk mencari ayat</string>
+
+  <!-- Hifz mode mini-bar and live options sheet -->
+  <string name="hafiz_mini_hide">Tutup</string>
+  <string name="hafiz_mini_first_word">1 kata</string>
+  <string name="hafiz_mini_first_words_n">%1$d kata</string>
+  <string name="hafiz_mini_reveal">Buka</string>
+  <string name="hafiz_options_title">Opsi Hifz</string>
+  <string name="hafiz_close">Keluar dari mode Hifz</string>
+  <string name="hafiz_first_words_stepper_title">Kata awal ditampilkan</string>
+  <string name="hafiz_first_words_off">Semua kata tertutup</string>
+  <plurals name="hafiz_first_words_count">
+    <item quantity="other">Menampilkan %d kata pertama tiap ayat</item>
+  </plurals>
+  <string name="prefs_hafiz_mode_page">Berurutan</string>
+  <string name="prefs_hafiz_mode_ayah">Pilih ayat</string>
+  <string name="prefs_hafiz_mode_page_summary">Buka bertahap dari atas</string>
+  <string name="prefs_hafiz_mode_ayah_summary">Ketuk ayat mana saja</string>
+  <string name="prefs_hafiz_cover_style_title">Tampilan teks tertutup</string>
+  <string name="prefs_hafiz_cover_style_blank">Kertas kosong</string>
+  <string name="prefs_hafiz_cover_style_blank_summary">Tampilan mushaf bersih</string>
+  <string name="prefs_hafiz_cover_style_tint">Bayangan halus</string>
+  <string name="prefs_hafiz_cover_style_tint_summary">Penanda lembut di baris tertutup</string>
+  <string name="hafiz_gesture_tip">Tips: ketuk teks tertutup untuk membuka, tekan lama untuk mengintip, atau usap atas/bawah di mode per halaman.</string>
+  <string name="hafiz_first_words_none_short">Mati</string>
+  <string name="hafiz_options_gestures">Gestur</string>
+  <string name="hafiz_options_audio_bar">Tampilkan bilah audio</string>
+  <string name="hafiz_options_keep_nav_bar">Tampilkan bilah navigasi</string>
+  <string name="hafiz_mini_collapse">Ciutkan bilah Hifz</string>
+  <string name="hafiz_mini_expand">Bentangkan bilah Hifz</string>
+  <string name="hafiz_gesture_demo_label">Pratinjau</string>
+  <string name="hafiz_gesture_demo_tap">Ketuk</string>
+  <string name="hafiz_gesture_demo_hold">Tahan</string>
+  <string name="hafiz_gesture_demo_swipe">Usap</string>
+
+  <!-- Phonetic search revamp -->
+  <string name="ayah_search_chip_vowels">Sesuai vokal</string>
+  <string name="ayah_search_chip_translation">Terjemahan</string>
+  <string name="ayah_search_chip_match_percent">Kecocokan %</string>
+  <string name="ayah_search_all_surahs">Semua surah</string>
+  <string name="ayah_search_all_surahs_count">Semua surah (%1$d)</string>
+  <string name="ayah_search_filter_surah">Filter menurut surah</string>
+  <string name="ayah_search_recent_title">Pencarian terakhir</string>
+  <string name="ayah_search_clear_recent">Hapus</string>
+  <string name="ayah_search_examples_title">Coba cari</string>
+  <string name="ayah_search_try_flexible_vowels">Coba pencarian vokal fleksibel</string>
+  <string name="ayah_search_copy_ayah">Salin ayat</string>
+  <string name="ayah_search_no_translations">Belum ada terjemahan yang diunduh</string>
+  <string name="ayah_search_download_translation">Unduh</string>
+  <string name="search_mode_phonetic">Fonetik</string>
+  <string name="search_mode_translation">Terjemahan</string>
+  <string name="search_translation_hint">Cari di terjemahan yang diunduh</string>
+  <string name="search_translation_initial">Cari kata kunci di terjemahan yang telah diunduh atau teks Arab.</string>
+  <string name="search_translation_empty_cta">Unduh terjemahan</string>
+  <string name="search_try_translation_mode">Cari di terjemahan</string>
+
+  <!-- Collections revamp -->
+  <string name="collection_open_in_reader">Buka di mushaf</string>
+  <string name="collection_entry_edit_range">Ubah rentang ayat</string>
+  <string name="collection_add_ayah_range">Tambah rentang ayat</string>
+  <string name="collection_range_from">Dari</string>
+  <string name="collection_range_to">Sampai</string>
+  <string name="collection_reorder_hint">Seret pegangan untuk urutkan · Geser untuk hapus</string>
+  <string name="collection_entry_removed">%1$s dihapus</string>
+  <plurals name="collection_ayah_count">
+    <item quantity="other">%d ayat</item>
+  </plurals>
+  <string name="collection_reading_mode_continuous">Mushaf</string>
+  <string name="collection_reading_mode_cards">Kartu</string>
+  <string name="collection_reading_text_smaller">Perkecil ukuran teks</string>
+  <string name="collection_reading_text_larger">Perbesar ukuran teks</string>
+  <string name="collection_reading_jump_entry">Lompat ke bagian</string>
 </resources>

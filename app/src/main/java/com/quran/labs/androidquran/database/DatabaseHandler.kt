@@ -89,28 +89,34 @@ class DatabaseHandler private constructor(
     ): Map<Int, String> {
       if (ids.isEmpty()) return emptyMap()
 
-      val builder = StringBuilder()
-      for (i in ids.indices) {
-        if (i > 0) {
-          builder.append(",")
-        }
-        builder.append(ids[i])
-      }
-
-      val sql = "SELECT rowid as _id, " + COL_TEXT + " FROM " + VERSE_TABLE +
-          " WHERE rowid in(" + builder.toString() + ")"
       val results = HashMap<Int, String>(ids.size)
-      var cursor: Cursor? = null
-      try {
-        cursor = database.rawQuery(sql, null)
-        while (cursor.moveToNext()) {
-          val text = cursor.getString(1)
-          if (!text.isNullOrEmpty()) {
-            results[cursor.getInt(0)] = text
+      val batchSize = 500
+      var offset = 0
+      while (offset < ids.size) {
+        val end = minOf(offset + batchSize, ids.size)
+        val builder = StringBuilder((end - offset) * 5)
+        for (i in offset until end) {
+          if (i > offset) {
+            builder.append(',')
           }
+          builder.append(ids[i])
         }
-      } finally {
-        DatabaseUtils.closeCursor(cursor)
+
+        val sql = "SELECT rowid as _id, " + COL_TEXT + " FROM " + VERSE_TABLE +
+            " WHERE rowid in(" + builder.toString() + ")"
+        var cursor: Cursor? = null
+        try {
+          cursor = database.rawQuery(sql, null)
+          while (cursor.moveToNext()) {
+            val text = cursor.getString(1)
+            if (!text.isNullOrEmpty()) {
+              results[cursor.getInt(0)] = text
+            }
+          }
+        } finally {
+          DatabaseUtils.closeCursor(cursor)
+        }
+        offset = end
       }
       return results
     }

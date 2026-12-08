@@ -252,8 +252,8 @@
   <string name="prefs_hafiz_mode_title">Hifz mode</string>
   <string name="prefs_hafiz_mode_summary">Cover the page and reveal ayahs as you recite</string>
   <string name="prefs_hafiz_mode_type_title">Mode</string>
-  <string name="prefs_hafiz_mode_ayah">Per ayah</string>
-  <string name="prefs_hafiz_mode_page">Per page</string>
+  <string name="prefs_hafiz_mode_ayah">Any ayah</string>
+  <string name="prefs_hafiz_mode_page">Top to bottom</string>
   <string name="prefs_hafiz_short_press_title">Short press</string>
   <string name="prefs_hafiz_long_press_title">Long press</string>
   <string name="prefs_hafiz_action_reveal_ayah">Reveal ayah</string>
@@ -529,4 +529,75 @@
   <string name="notification_channel_audio">Quran Recitation</string>
   <string name="tag_save_error">Unable to rename this collection. It may no longer be available.</string>
   <string name="search_key">Press the search key to look up a verse</string>
+
+  <!-- Hifz mode mini-bar and live options sheet -->
+  <string name="hafiz_mini_hide">Hide</string>
+  <string name="hafiz_mini_first_word">1st word</string>
+  <string name="hafiz_mini_first_words_n">%1$d words</string>
+  <string name="hafiz_mini_reveal">Reveal</string>
+  <string name="hafiz_options_title">Hifz options</string>
+  <string name="hafiz_close">Exit Hifz mode</string>
+  <string name="hafiz_first_words_stepper_title">First words shown</string>
+  <string name="hafiz_first_words_off">All words hidden</string>
+  <plurals name="hafiz_first_words_count">
+    <item quantity="one">Showing first %d word of each ayah</item>
+    <item quantity="other">Showing first %d words of each ayah</item>
+  </plurals>
+  <string name="prefs_hafiz_mode_page_summary">Reveal from start of page</string>
+  <string name="prefs_hafiz_mode_ayah_summary">Tap any ayah to toggle</string>
+  <string name="prefs_hafiz_cover_style_title">Hidden text style</string>
+  <string name="prefs_hafiz_cover_style_blank">Blank paper</string>
+  <string name="prefs_hafiz_cover_style_blank_summary">Clean mushaf look</string>
+  <string name="prefs_hafiz_cover_style_tint">Subtle tint</string>
+  <string name="prefs_hafiz_cover_style_tint_summary">Soft bars mark hidden lines</string>
+  <string name="hafiz_gesture_tip">Tip: tap covered text to reveal, long-press to peek, or swipe up/down in per-page mode.</string>
+  <string name="hafiz_first_words_none_short">Off</string>
+  <string name="hafiz_options_gestures">Gestures</string>
+  <string name="hafiz_options_audio_bar">Show audio bar</string>
+  <string name="hafiz_options_keep_nav_bar">Keep navigation bar</string>
+  <string name="hafiz_mini_collapse">Collapse Hifz bar</string>
+  <string name="hafiz_mini_expand">Expand Hifz bar</string>
+  <string name="hafiz_gesture_demo_label">Preview</string>
+  <string name="hafiz_gesture_demo_tap">Tap</string>
+  <string name="hafiz_gesture_demo_hold">Hold</string>
+  <string name="hafiz_gesture_demo_swipe">Swipe</string>
+
+  <!-- Phonetic search revamp -->
+  <string name="ayah_search_chip_vowels">Match vowels</string>
+  <string name="ayah_search_chip_translation">Translation</string>
+  <string name="ayah_search_chip_match_percent">Match %</string>
+  <string name="ayah_search_all_surahs">All surahs</string>
+  <string name="ayah_search_all_surahs_count">All surahs (%1$d)</string>
+  <string name="ayah_search_filter_surah">Filter by surah</string>
+  <string name="ayah_search_recent_title">Recent searches</string>
+  <string name="ayah_search_clear_recent">Clear</string>
+  <string name="ayah_search_examples_title">Try searching</string>
+  <string name="ayah_search_try_flexible_vowels">Try flexible vowel search</string>
+  <string name="ayah_search_copy_ayah">Copy ayah</string>
+  <string name="ayah_search_no_translations">No translations downloaded yet</string>
+  <string name="ayah_search_download_translation">Download</string>
+  <string name="search_mode_phonetic">Phonetic</string>
+  <string name="search_mode_translation">Translation</string>
+  <string name="search_translation_hint">Search in downloaded translations</string>
+  <string name="search_translation_initial">Search keywords in your downloaded translations or Arabic text.</string>
+  <string name="search_translation_empty_cta">Download translations</string>
+  <string name="search_try_translation_mode">Search in translations</string>
+
+  <!-- Collections revamp -->
+  <string name="collection_open_in_reader">Open in reader</string>
+  <string name="collection_entry_edit_range">Edit ayah range</string>
+  <string name="collection_add_ayah_range">Add ayah range</string>
+  <string name="collection_range_from">From</string>
+  <string name="collection_range_to">To</string>
+  <string name="collection_reorder_hint">Drag handle to reorder · Swipe to remove</string>
+  <string name="collection_entry_removed">Removed %1$s</string>
+  <plurals name="collection_ayah_count">
+    <item quantity="one">%d ayah</item>
+    <item quantity="other">%d ayahs</item>
+  </plurals>
+  <string name="collection_reading_mode_continuous">Continuous</string>
+  <string name="collection_reading_mode_cards">Cards</string>
+  <string name="collection_reading_text_smaller">Decrease text size</string>
+  <string name="collection_reading_text_larger">Increase text size</string>
+  <string name="collection_reading_jump_entry">Jump to entry</string>
 </resources>

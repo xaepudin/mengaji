@@ -57,5 +57,17 @@ class CollectionLayoutTest {
   fun `inflates the collection dialogs`() {
     assertThat(inflater.inflate(R.layout.dialog_edit_text, null)).isNotNull()
     assertThat(inflater.inflate(R.layout.dialog_add_to_collection_entry, null)).isNotNull()
+    assertThat(inflater.inflate(R.layout.dialog_collection_range_picker, null)).isNotNull()
+  }
+
+  @Test
+  fun `inflates the revamped hifz mini bar and ayah search layouts`() {
+    val miniBar = inflater.inflate(R.layout.hafiz_mini_bar, null)
+    assertThat(miniBar.findViewById<View>(R.id.hafiz_mini_progress)).isNotNull()
+    assertThat(miniBar.findViewById<View>(R.id.hafiz_mini_options)).isNotNull()
+
+    val search = inflater.inflate(R.layout.activity_ayah_search, null)
+    assertThat(search.findViewById<View>(R.id.chip_vocal_search)).isNotNull()
+    assertThat(search.findViewById<View>(R.id.initial_state)).isNotNull()
   }
 }

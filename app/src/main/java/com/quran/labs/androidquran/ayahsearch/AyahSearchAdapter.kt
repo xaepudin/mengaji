@@ -6,12 +6,15 @@ import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.BackgroundColorSpan
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageButton
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.text.HtmlCompat
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.quran.data.core.QuranInfo
@@ -24,12 +27,22 @@ class AyahSearchAdapter(
   private val quranInfo: QuranInfo,
   private val quranDisplayData: QuranDisplayData,
   private val showPageNumber: Boolean = true,
-  private val onResultClick: (AyahSearchResult) -> Unit
+  private val onResultClick: (AyahSearchResult) -> Unit,
+  private val onCopyClick: ((AyahSearchResult) -> Unit)? = null,
+  private val onAddToCollectionClick: ((AyahSearchResult) -> Unit)? = null,
+  private val onGroupOpenClick: ((AyahSearchResult) -> Unit)? = null
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
   private val items = ArrayList<AyahSearchResult>()
   private var groupHeaders: Map<Int, AyahGroupHeader> = emptyMap()
   private var rows: List<Row> = emptyList()
+  private val groupRowPositions = ArrayList<Int>()
+  private val expandedAyahIds = HashSet<Int>()
+  private val arabicSpanCache = HashMap<Long, CharSequence>()
+  private val translationSpanCache = HashMap<Int, CharSequence>()
+  private val continuousArabicCache = HashMap<Int, CharSequence>()
+  private val continuousTranslationCache = HashMap<Int, CharSequence>()
+
   private val highlightColor =
     ContextCompat.getColor(context, R.color.ayah_search_highlight)
   private val quranTypeface by lazy { TypefaceManager.getMeQuranTypeface(context) }
@@ -38,7 +51,9 @@ class AyahSearchAdapter(
     set(value) {
       if (field != value) {
         field = value
-        notifyDataSetChanged()
+        if (rows.isNotEmpty()) {
+          notifyItemRangeChanged(0, rows.size)
+        }
       }
     }
 
@@ -46,8 +61,9 @@ class AyahSearchAdapter(
     set(value) {
       if (field != value) {
         field = value
-        rebuildRows()
-        notifyDataSetChanged()
+        continuousArabicCache.clear()
+        continuousTranslationCache.clear()
+        applyRows(buildRows())
       }
     }
 
@@ -59,7 +75,20 @@ class AyahSearchAdapter(
     set(value) {
       if (field != value) {
         field = value
-        notifyDataSetChanged()
+        if (rows.isNotEmpty()) {
+          notifyItemRangeChanged(0, rows.size)
+        }
+      }
+    }
+
+  var arabicTextSizeSp: Float = DEFAULT_ARABIC_TEXT_SIZE_SP
+    set(value) {
+      val clamped = value.coerceIn(18f, 36f)
+      if (field != clamped) {
+        field = clamped
+        if (rows.isNotEmpty()) {
+          notifyItemRangeChanged(0, rows.size)
+        }
       }
     }
 
@@ -70,8 +99,42 @@ class AyahSearchAdapter(
     items.clear()
     items.addAll(results)
     this.groupHeaders = groupHeaders
-    rebuildRows()
-    notifyDataSetChanged()
+    arabicSpanCache.clear()
+    translationSpanCache.clear()
+    continuousArabicCache.clear()
+    continuousTranslationCache.clear()
+    expandedAyahIds.clear()
+    applyRows(buildRows())
+  }
+
+  /**
+   * Updates only translation fields on existing results without resetting scroll position or
+   * rebuilding Arabic span caches.
+   */
+  fun updateTranslations(
+    translations: Map<Int, String>,
+    preParsed: Map<Int, CharSequence> = emptyMap()
+  ) {
+    if (items.isEmpty()) return
+    for (i in items.indices) {
+      val current = items[i]
+      val raw = translations[current.ayahId] ?: current.translation
+      val spanned = preParsed[current.ayahId] ?: current.translationSpanned
+      if (raw != current.translation || spanned != current.translationSpanned) {
+        items[i] = current.copy(translation = raw, translationSpanned = spanned)
+        if (spanned != null) {
+          translationSpanCache[current.ayahId] = spanned
+        } else {
+          translationSpanCache.remove(current.ayahId)
+        }
+      }
+    }
+    continuousTranslationCache.clear()
+    applyRows(buildRows())
+  }
+
+  fun positionForGroup(groupIndex: Int): Int {
+    return groupRowPositions.getOrElse(groupIndex) { 0 }
   }
 
   fun clear() {
@@ -80,8 +143,17 @@ class AyahSearchAdapter(
     }
     items.clear()
     groupHeaders = emptyMap()
+    arabicSpanCache.clear()
+    translationSpanCache.clear()
+    continuousArabicCache.clear()
+    continuousTranslationCache.clear()
+    expandedAyahIds.clear()
+    groupRowPositions.clear()
+    val oldSize = rows.size
     rows = emptyList()
-    notifyDataSetChanged()
+    if (oldSize > 0) {
+      notifyItemRangeRemoved(0, oldSize)
+    }
   }
 
   override fun getItemCount(): Int = rows.size
@@ -114,12 +186,13 @@ class AyahSearchAdapter(
   override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
     when (val row = rows[position]) {
       is Row.Result -> if (holder is ViewHolder) bindResult(holder, row.result)
-      is Row.GroupHeader -> if (holder is GroupHeaderViewHolder) bindGroupHeader(holder, row.header)
-      is Row.Continuous -> if (holder is ContinuousViewHolder) bindContinuous(holder, row.header, row.results)
+      is Row.GroupHeader -> if (holder is GroupHeaderViewHolder) bindGroupHeader(holder, row)
+      is Row.Continuous -> if (holder is ContinuousViewHolder) bindContinuous(holder, row)
     }
   }
 
-  private fun bindGroupHeader(holder: GroupHeaderViewHolder, header: AyahGroupHeader) {
+  private fun bindGroupHeader(holder: GroupHeaderViewHolder, row: Row.GroupHeader) {
+    val header = row.header
     holder.name.text = header.name
     if (header.name == header.range) {
       holder.range.visibility = View.GONE
@@ -127,13 +200,23 @@ class AyahSearchAdapter(
       holder.range.visibility = View.VISIBLE
       holder.range.text = header.range
     }
+    val openCallback = onGroupOpenClick
+    val firstResult = row.firstResult
+    if (openCallback != null && firstResult != null) {
+      holder.openReader.visibility = View.VISIBLE
+      holder.openReader.setOnClickListener { openCallback(firstResult) }
+    } else {
+      holder.openReader.visibility = View.GONE
+      holder.openReader.setOnClickListener(null)
+    }
   }
 
   private fun bindContinuous(
     holder: ContinuousViewHolder,
-    header: AyahGroupHeader?,
-    results: List<AyahSearchResult>
+    row: Row.Continuous
   ) {
+    val header = row.header
+    val results = row.results
     if (header == null) {
       holder.groupHeader.visibility = View.GONE
     } else {
@@ -145,46 +228,30 @@ class AyahSearchAdapter(
         holder.groupRange.visibility = View.VISIBLE
         holder.groupRange.text = header.range
       }
+      val openHandler = onGroupOpenClick ?: onResultClick
+      holder.openReader.setOnClickListener {
+        results.firstOrNull()?.let(openHandler)
+      }
     }
 
-    val builder = SpannableStringBuilder()
-    results.forEachIndexed { index, result ->
-      if (index > 0) {
-        builder.append(" ")
-      }
-      builder.append(result.arabicText.trim().replace('\n', ' '))
-      builder.append("  ")
-      val markerStart = builder.length
-      builder.append("۝")
-      builder.setSpan(
-        AyahNumberSpan(arabicNumber(result.ayah)),
-        markerStart,
-        builder.length,
-        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-      )
-      builder.append("  ")
+    val arabicText = continuousArabicCache.getOrPut(row.groupIndex) {
+      buildContinuousArabic(results)
     }
     holder.arabic.typeface = quranTypeface
-    holder.arabic.text = builder
+    holder.arabic.setTextSize(TypedValue.COMPLEX_UNIT_SP, arabicTextSizeSp)
+    holder.arabic.text = arabicText
 
     if (!showTranslation) {
       holder.translation.visibility = View.GONE
     } else {
-      val translations = SpannableStringBuilder()
-      for (result in results) {
-        val translation = result.translation ?: continue
-        if (translations.isNotEmpty()) {
-          translations.append(" ")
-        }
-        translations.append("(${result.sura}:${result.ayah}) ")
-        translations.append(
-          HtmlCompat.fromHtml(translation, HtmlCompat.FROM_HTML_MODE_COMPACT)
-        )
+      val translations = continuousTranslationCache.getOrPut(row.groupIndex) {
+        buildContinuousTranslations(results)
       }
       if (translations.isEmpty()) {
         holder.translation.visibility = View.GONE
       } else {
         holder.translation.visibility = View.VISIBLE
+        holder.translation.setTextSize(TypedValue.COMPLEX_UNIT_SP, translationTextSizeSp())
         holder.translation.text = translations
       }
     }
@@ -226,31 +293,107 @@ class AyahSearchAdapter(
       holder.similarityBar.visibility = View.GONE
     }
 
+    if (onCopyClick != null) {
+      holder.copyAction.visibility = View.VISIBLE
+      holder.copyAction.setOnClickListener { onCopyClick.invoke(result) }
+    } else {
+      holder.copyAction.visibility = View.GONE
+      holder.copyAction.setOnClickListener(null)
+    }
+
+    if (onAddToCollectionClick != null) {
+      holder.collectionAction.visibility = View.VISIBLE
+      holder.collectionAction.setOnClickListener { onAddToCollectionClick.invoke(result) }
+    } else {
+      holder.collectionAction.visibility = View.GONE
+      holder.collectionAction.setOnClickListener(null)
+    }
+
     holder.arabic.typeface = quranTypeface
-    holder.arabic.text = buildArabicText(result)
+    holder.arabic.setTextSize(TypedValue.COMPLEX_UNIT_SP, arabicTextSizeSp)
+    val cacheKey = (result.ayahId.toLong() shl 32) xor (result.highlightRanges.hashCode().toLong() and 0xFFFFFFFFL)
+    holder.arabic.text = arabicSpanCache.getOrPut(cacheKey) { buildArabicText(result) }
 
     val translation = result.translation
     if (!showTranslation || translation.isNullOrEmpty()) {
       holder.translation.visibility = View.GONE
+      holder.translation.setOnClickListener(null)
     } else {
       holder.translation.visibility = View.VISIBLE
-      holder.translation.text = HtmlCompat.fromHtml(
-        translation,
-        HtmlCompat.FROM_HTML_MODE_COMPACT
-      )
+      holder.translation.setTextSize(TypedValue.COMPLEX_UNIT_SP, translationTextSizeSp())
+      val expanded = result.ayahId in expandedAyahIds
+      holder.translation.maxLines = if (expanded) Int.MAX_VALUE else DEFAULT_TRANSLATION_MAX_LINES
+      holder.translation.text = resolveTranslationText(result)
+      holder.translation.setOnClickListener {
+        if (result.ayahId in expandedAyahIds) {
+          expandedAyahIds.remove(result.ayahId)
+        } else {
+          expandedAyahIds.add(result.ayahId)
+        }
+        val pos = holder.bindingAdapterPosition
+        if (pos != RecyclerView.NO_POSITION) {
+          notifyItemChanged(pos)
+        }
+      }
     }
 
     holder.itemView.setOnClickListener { onResultClick(result) }
   }
 
-  private fun rebuildRows() {
-    rows = buildList {
+  private fun resolveTranslationText(result: AyahSearchResult): CharSequence {
+    result.translationSpanned?.let { return it }
+    val raw = result.translation.orEmpty()
+    return translationSpanCache.getOrPut(result.ayahId) {
+      parseTranslationHtml(raw)
+    }
+  }
+
+  private fun buildContinuousArabic(results: List<AyahSearchResult>): CharSequence {
+    val builder = SpannableStringBuilder()
+    results.forEachIndexed { index, result ->
+      if (index > 0) {
+        builder.append(" ")
+      }
+      builder.append(result.arabicText.trim().replace('\n', ' '))
+      builder.append("  ")
+      val markerStart = builder.length
+      builder.append("۝")
+      builder.setSpan(
+        AyahNumberSpan(arabicNumber(result.ayah)),
+        markerStart,
+        builder.length,
+        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+      )
+      builder.append("  ")
+    }
+    return builder
+  }
+
+  private fun buildContinuousTranslations(results: List<AyahSearchResult>): CharSequence {
+    val translations = SpannableStringBuilder()
+    for (result in results) {
+      if (result.translation.isNullOrEmpty() && result.translationSpanned.isNullOrEmpty()) continue
+      if (translations.isNotEmpty()) {
+        translations.append(" ")
+      }
+      translations.append("(${result.sura}:${result.ayah}) ")
+      translations.append(resolveTranslationText(result))
+    }
+    return translations
+  }
+
+  private fun buildRows(): List<Row> {
+    groupRowPositions.clear()
+    return buildList {
       if (showContinuous) {
         var group = mutableListOf<AyahSearchResult>()
         var groupHeader: AyahGroupHeader? = null
+        var groupIndex = 0
         fun flushGroup() {
           if (group.isNotEmpty()) {
-            add(Row.Continuous(groupHeader, group.toList()))
+            groupRowPositions.add(size)
+            add(Row.Continuous(groupIndex, groupHeader, group.toList()))
+            groupIndex++
             group = mutableListOf()
             groupHeader = null
           }
@@ -266,11 +409,26 @@ class AyahSearchAdapter(
         flushGroup()
       } else {
         items.forEachIndexed { index, result ->
-          groupHeaders[index]?.let { header -> add(Row.GroupHeader(header)) }
+          groupHeaders[index]?.let { header ->
+            groupRowPositions.add(size)
+            add(Row.GroupHeader(groupRowPositions.size - 1, header, result))
+          }
           add(Row.Result(result))
         }
       }
     }
+  }
+
+  private fun applyRows(newRows: List<Row>) {
+    val oldRows = rows
+    if (oldRows.isEmpty() && newRows.isEmpty()) return
+    val diff = DiffUtil.calculateDiff(RowDiffCallback(oldRows, newRows))
+    rows = newRows
+    diff.dispatchUpdatesTo(this)
+  }
+
+  private fun translationTextSizeSp(): Float {
+    return ((arabicTextSizeSp - DEFAULT_ARABIC_TEXT_SIZE_SP) * 0.45f + 14f).coerceIn(12f, 22f)
   }
 
   private fun arabicNumber(number: Int): String = buildString {
@@ -306,15 +464,40 @@ class AyahSearchAdapter(
     return spannable
   }
 
+  private class RowDiffCallback(
+    private val oldRows: List<Row>,
+    private val newRows: List<Row>
+  ) : DiffUtil.Callback() {
+    override fun getOldListSize(): Int = oldRows.size
+    override fun getNewListSize(): Int = newRows.size
+
+    override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+      val oldItem = oldRows[oldItemPosition]
+      val newItem = newRows[newItemPosition]
+      return when {
+        oldItem is Row.Result && newItem is Row.Result -> oldItem.result.ayahId == newItem.result.ayahId
+        oldItem is Row.GroupHeader && newItem is Row.GroupHeader -> oldItem.groupIndex == newItem.groupIndex
+        oldItem is Row.Continuous && newItem is Row.Continuous -> oldItem.groupIndex == newItem.groupIndex
+        else -> false
+      }
+    }
+
+    override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+      return oldRows[oldItemPosition] == newRows[newItemPosition]
+    }
+  }
+
   private class GroupHeaderViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
     val name: TextView = itemView.findViewById(R.id.reading_group_name)
     val range: TextView = itemView.findViewById(R.id.reading_group_range)
+    val openReader: ImageButton = itemView.findViewById(R.id.reading_group_open_reader)
   }
 
   private class ContinuousViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
     val groupHeader: View = itemView.findViewById(R.id.continuous_group_header)
     val groupName: TextView = itemView.findViewById(R.id.continuous_group_name)
     val groupRange: TextView = itemView.findViewById(R.id.continuous_group_range)
+    val openReader: ImageButton = itemView.findViewById(R.id.continuous_open_reader)
     val arabic: TextView = itemView.findViewById(R.id.continuous_arabic)
     val translation: TextView = itemView.findViewById(R.id.continuous_translation)
   }
@@ -324,22 +507,39 @@ class AyahSearchAdapter(
     val similarity: TextView = itemView.findViewById(R.id.result_similarity)
     val similarityBar: LinearProgressIndicator =
       itemView.findViewById(R.id.result_similarity_bar)
+    val copyAction: ImageButton = itemView.findViewById(R.id.result_action_copy)
+    val collectionAction: ImageButton = itemView.findViewById(R.id.result_action_collection)
     val arabic: TextView = itemView.findViewById(R.id.result_arabic)
     val translation: TextView = itemView.findViewById(R.id.result_translation)
   }
 
   private sealed interface Row {
     data class Result(val result: AyahSearchResult) : Row
-    data class GroupHeader(val header: AyahGroupHeader) : Row
+    data class GroupHeader(
+      val groupIndex: Int,
+      val header: AyahGroupHeader,
+      val firstResult: AyahSearchResult?
+    ) : Row
     data class Continuous(
+      val groupIndex: Int,
       val header: AyahGroupHeader?,
       val results: List<AyahSearchResult>
     ) : Row
   }
 
-  private companion object {
-    const val TYPE_RESULT = 0
-    const val TYPE_GROUP_HEADER = 1
-    const val TYPE_CONTINUOUS = 2
+  companion object {
+    private const val TYPE_RESULT = 0
+    private const val TYPE_GROUP_HEADER = 1
+    private const val TYPE_CONTINUOUS = 2
+    private const val DEFAULT_TRANSLATION_MAX_LINES = 4
+    const val DEFAULT_ARABIC_TEXT_SIZE_SP = 24f
+
+    /** Parses translation HTML safely; may be called off the main thread for precomputation. */
+    fun parseTranslationHtml(raw: String): CharSequence {
+      if (raw.indexOf('<') < 0 && raw.indexOf('&') < 0) {
+        return raw
+      }
+      return HtmlCompat.fromHtml(raw, HtmlCompat.FROM_HTML_MODE_COMPACT).trimEnd()
+    }
   }
 }

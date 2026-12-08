@@ -93,4 +93,51 @@ class AyahCollectionDaoTest {
     assertThat(collection?.entryCount).isEqualTo(1)
     assertThat(entries.map { it.name }).containsExactly("Pembuka")
   }
+
+  @Test
+  fun `allCollections reports zero entryCount for empty collections`() = runBlocking<Unit> {
+    dao.createCollection("Empty")
+    val populated = dao.createCollection("Filled")
+    dao.addEntry(populated, "Fatihah", SuraAyah(1, 1), SuraAyah(1, 7))
+
+    val collections = dao.collections()
+    assertThat(collections.map { it.name to it.entryCount })
+      .containsExactly("Empty" to 0, "Filled" to 1)
+      .inOrder()
+  }
+
+  @Test
+  fun `updates entry range and queries collections containing an ayah`() = runBlocking<Unit> {
+    val first = dao.createCollection("First")
+    val second = dao.createCollection("Second")
+    val entryId = dao.addEntry(first, "Baqarah", SuraAyah(2, 1), SuraAyah(2, 5))
+    dao.addEntry(second, "Cross Sura", SuraAyah(1, 5), SuraAyah(2, 10))
+
+    assertThat(dao.collectionIdsContaining(SuraAyah(2, 3))).containsExactly(first, second)
+    assertThat(dao.collectionIdsContaining(SuraAyah(1, 6))).containsExactly(second)
+    assertThat(dao.collectionIdsContaining(SuraAyah(3, 1))).isEmpty()
+
+    dao.updateEntryRange(entryId, "Baqarah Updated", SuraAyah(2, 10), SuraAyah(2, 20))
+    val updated = dao.entries(first).single()
+    assertThat(updated.name).isEqualTo("Baqarah Updated")
+    assertThat(updated.start).isEqualTo(SuraAyah(2, 10))
+    assertThat(updated.end).isEqualTo(SuraAyah(2, 20))
+    assertThat(dao.collectionIdsContaining(SuraAyah(2, 3))).containsExactly(second)
+  }
+
+  @Test
+  fun `restores a deleted entry at its original position`() = runBlocking<Unit> {
+    val collectionId = dao.createCollection("Wird")
+    dao.addEntry(collectionId, "One", SuraAyah(1, 1), SuraAyah(1, 7))
+    val twoId = dao.addEntry(collectionId, "Two", SuraAyah(112, 1), SuraAyah(112, 4))
+    dao.addEntry(collectionId, "Three", SuraAyah(113, 1), SuraAyah(113, 5))
+
+    dao.deleteEntry(twoId)
+    assertThat(dao.entries(collectionId).map { it.name }).containsExactly("One", "Three").inOrder()
+
+    dao.restoreEntry(collectionId, "Two", SuraAyah(112, 1), SuraAyah(112, 4), position = 1)
+    assertThat(dao.entries(collectionId).map { it.name })
+      .containsExactly("One", "Two", "Three")
+      .inOrder()
+  }
 }

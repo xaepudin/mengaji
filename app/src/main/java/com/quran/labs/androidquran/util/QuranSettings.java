@@ -14,6 +14,7 @@ import com.quran.common.upgrade.PreferencesUpgrade;
 import com.quran.labs.androidquran.BuildConfig;
 import com.quran.labs.androidquran.R;
 import com.quran.labs.androidquran.data.Constants;
+import com.quran.labs.androidquran.data.HafizCoverStyle;
 import com.quran.labs.androidquran.data.HafizModeType;
 import com.quran.labs.androidquran.data.HafizRevealStyle;
 import com.quran.labs.androidquran.service.QuranDownloadService;
@@ -31,6 +32,7 @@ public class QuranSettings implements PageThemeSettings {
   private static final String PREF_AYAH_SEARCH_VOCAL = "ayah_search_vocal";
   private static final String PREF_AYAH_SEARCH_SHOW_TRANSLATION = "ayah_search_show_translation";
   private static final String PREF_AYAH_SEARCH_SHOW_SIMILARITY = "ayah_search_show_similarity";
+  private static final String PREF_AYAH_SEARCH_RECENT_QUERIES = "ayah_search_recent_queries";
   private static final String PREF_KEEP_NAVIGATION_BAR = "keepNavigationBarVisible";
   private static final String PREF_COLLECTION_READING_SHOW_TRANSLATION =
       "collection_reading_show_translation";
@@ -38,6 +40,7 @@ public class QuranSettings implements PageThemeSettings {
   private static final String PREF_READING_BOOKMARKS_COLLAPSED = "reading_bookmarks_collapsed";
   private static final String PREF_TAGS_COLLAPSED = "tags_collapsed";
   private static final String PREF_COLLECTION_READING_CONTINUOUS = "collection_reading_continuous";
+  private static final String PREF_COLLECTION_READING_TEXT_SIZE = "collection_reading_text_size";
 
   private static QuranSettings instance;
 
@@ -119,6 +122,14 @@ public class QuranSettings implements PageThemeSettings {
     prefs.edit().putBoolean(PREF_AYAH_SEARCH_SHOW_SIMILARITY, showSimilarity).apply();
   }
 
+  public String getAyahSearchRecentQueries() {
+    return prefs.getString(PREF_AYAH_SEARCH_RECENT_QUERIES, "");
+  }
+
+  public void setAyahSearchRecentQueries(String encodedQueries) {
+    prefs.edit().putString(PREF_AYAH_SEARCH_RECENT_QUERIES, encodedQueries).apply();
+  }
+
   public boolean isCollectionReadingShowTranslation() {
     return prefs.getBoolean(PREF_COLLECTION_READING_SHOW_TRANSLATION, true);
   }
@@ -157,6 +168,14 @@ public class QuranSettings implements PageThemeSettings {
 
   public void setCollectionReadingContinuous(boolean continuous) {
     prefs.edit().putBoolean(PREF_COLLECTION_READING_CONTINUOUS, continuous).apply();
+  }
+
+  public int getCollectionReadingTextSize() {
+    return prefs.getInt(PREF_COLLECTION_READING_TEXT_SIZE, 24);
+  }
+
+  public void setCollectionReadingTextSize(int sizeSp) {
+    prefs.edit().putInt(PREF_COLLECTION_READING_TEXT_SIZE, sizeSp).apply();
   }
 
   @Override
@@ -277,21 +296,80 @@ public class QuranSettings implements PageThemeSettings {
   }
 
   public String getHafizLongPressStyle() {
-    return prefs.getString(
-        Constants.PREF_HAFIZ_LONG_PRESS_STYLE, HafizRevealStyle.REVEAL.getKey());
+    return getHafizLongPressStyleForMode(HafizModeType.fromKey(getHafizModeType()));
+  }
+
+  public String getHafizLongPressStyleForMode(HafizModeType mode) {
+    final String key = mode == HafizModeType.PAGE
+        ? Constants.PREF_HAFIZ_PAGE_LONG_PRESS_STYLE
+        : Constants.PREF_HAFIZ_AYAH_LONG_PRESS_STYLE;
+    final String raw;
+    if (prefs.contains(key)) {
+      raw = prefs.getString(key, HafizRevealStyle.REVEAL.getKey());
+    } else if (prefs.contains(Constants.PREF_HAFIZ_LONG_PRESS_STYLE)) {
+      raw = prefs.getString(Constants.PREF_HAFIZ_LONG_PRESS_STYLE, HafizRevealStyle.REVEAL.getKey());
+    } else {
+      raw = HafizRevealStyle.REVEAL.getKey();
+    }
+    if (mode == HafizModeType.PAGE && HafizRevealStyle.WORD_BY_WORD.getKey().equals(raw)) {
+      return HafizRevealStyle.REVEAL.getKey();
+    }
+    return raw;
   }
 
   public void setHafizLongPressStyle(String style) {
-    prefs.edit().putString(Constants.PREF_HAFIZ_LONG_PRESS_STYLE, style).apply();
+    setHafizLongPressStyleForMode(HafizModeType.fromKey(getHafizModeType()), style);
+  }
+
+  public void setHafizLongPressStyleForMode(HafizModeType mode, String style) {
+    final String key = mode == HafizModeType.PAGE
+        ? Constants.PREF_HAFIZ_PAGE_LONG_PRESS_STYLE
+        : Constants.PREF_HAFIZ_AYAH_LONG_PRESS_STYLE;
+    prefs.edit().putString(key, style).apply();
   }
 
   public String getHafizShortPressStyle() {
-    return prefs.getString(
-        Constants.PREF_HAFIZ_SHORT_PRESS_STYLE, HafizRevealStyle.REVEAL.getKey());
+    return getHafizShortPressStyleForMode(HafizModeType.fromKey(getHafizModeType()));
+  }
+
+  public String getHafizShortPressStyleForMode(HafizModeType mode) {
+    final String key = mode == HafizModeType.PAGE
+        ? Constants.PREF_HAFIZ_PAGE_SHORT_PRESS_STYLE
+        : Constants.PREF_HAFIZ_AYAH_SHORT_PRESS_STYLE;
+    if (prefs.contains(key)) {
+      return prefs.getString(key, HafizRevealStyle.REVEAL.getKey());
+    }
+    return prefs.getString(Constants.PREF_HAFIZ_SHORT_PRESS_STYLE, HafizRevealStyle.REVEAL.getKey());
   }
 
   public void setHafizShortPressStyle(String style) {
-    prefs.edit().putString(Constants.PREF_HAFIZ_SHORT_PRESS_STYLE, style).apply();
+    setHafizShortPressStyleForMode(HafizModeType.fromKey(getHafizModeType()), style);
+  }
+
+  public void setHafizShortPressStyleForMode(HafizModeType mode, String style) {
+    final String key = mode == HafizModeType.PAGE
+        ? Constants.PREF_HAFIZ_PAGE_SHORT_PRESS_STYLE
+        : Constants.PREF_HAFIZ_AYAH_SHORT_PRESS_STYLE;
+    prefs.edit().putString(key, style).apply();
+  }
+
+  public String getHafizCoverStyle() {
+    return prefs.getString(Constants.PREF_HAFIZ_COVER_STYLE, HafizCoverStyle.BLANK.getKey());
+  }
+
+  public void setHafizCoverStyle(String style) {
+    prefs.edit().putString(Constants.PREF_HAFIZ_COVER_STYLE, style).apply();
+  }
+
+  public boolean isHafizKeepNavigationBarVisible() {
+    if (prefs.contains(Constants.PREF_HAFIZ_KEEP_NAV_BAR)) {
+      return prefs.getBoolean(Constants.PREF_HAFIZ_KEEP_NAV_BAR, false);
+    }
+    return isKeepNavigationBarVisible();
+  }
+
+  public void setHafizKeepNavigationBarVisible(boolean keepVisible) {
+    prefs.edit().putBoolean(Constants.PREF_HAFIZ_KEEP_NAV_BAR, keepVisible).apply();
   }
 
   public boolean wantArabicInTranslationView() {

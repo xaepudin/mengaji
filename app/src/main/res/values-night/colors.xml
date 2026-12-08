@@ -33,4 +33,9 @@
   <color name="ayah_search_highlight">#664fc3f7</color>
   <color name="ayah_search_translation">#b3ffffff</color>
   <color name="ayah_search_similarity_track">#33ffffff</color>
+  <color name="card_stroke_color">#1fffffff</color>
+  <color name="chip_background_unselected">#18ffffff</color>
+  <color name="chip_background_selected">#2de2af56</color>
+  <color name="hafiz_chip_selected">#2de2af56</color>
+  <color name="swipe_delete_background">#ffb71c1c</color>
 </resources>
