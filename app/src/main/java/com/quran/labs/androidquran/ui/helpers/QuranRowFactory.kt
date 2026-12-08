@@ -172,7 +172,7 @@ class QuranRowFactory @Inject constructor(
         .withBookmark(bookmark)
         .withDate(bookmark.timestamp)
         .withSura(sura)
-        .withImageResource(com.quran.labs.androidquran.common.toolbar.R.drawable.ic_favorite)
+        .withImageResource(R.drawable.ic_favorite)
         .withImageOverlayColorResource(R.color.icon_tint)
     } else {
       val ayahText = bookmark.ayahText

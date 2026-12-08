@@ -454,6 +454,7 @@ public class QuranSettings implements PageThemeSettings {
     prefs.edit().putString(Constants.PREF_PAGE_APPEARANCE, appearance).apply();
   }
 
+  @NonNull
   @Override
   public String getPageTheme() {
     return PageTheme.fromKey(prefs.getString(Constants.PREF_PAGE_THEME,
@@ -461,7 +462,7 @@ public class QuranSettings implements PageThemeSettings {
   }
 
   @Override
-  public void setPageTheme(String pageTheme) {
+  public void setPageTheme(@NonNull String pageTheme) {
     prefs.edit().putString(Constants.PREF_PAGE_THEME, pageTheme).apply();
   }
 
@@ -582,6 +583,10 @@ public class QuranSettings implements PageThemeSettings {
     }
   }
 
+  SharedPreferences perInstallationPreferences() {
+    return perInstallationPrefs;
+  }
+
   public void setActiveTranslations(Set<String> activeTranslations) {
     perInstallationPrefs.edit()
         .putStringSet(Constants.PREF_ACTIVE_TRANSLATIONS, activeTranslations).apply();
@@ -596,8 +601,8 @@ public class QuranSettings implements PageThemeSettings {
       }
       return active;
     } else {
-      return perInstallationPrefs.getStringSet(
-          Constants.PREF_ACTIVE_TRANSLATIONS, Collections.emptySet());
+      return new HashSet<>(perInstallationPrefs.getStringSet(
+          Constants.PREF_ACTIVE_TRANSLATIONS, Collections.emptySet()));
     }
   }
 

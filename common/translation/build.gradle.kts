@@ -18,7 +18,8 @@ sqldelight {
 
 dependencies {
   implementation(project(":common:di"))
-  implementation(project(":common:data"))
+  api(project(":common:data"))
+  implementation(libs.androidx.annotation)
 
   // coroutines
   implementation(libs.kotlinx.coroutines.core)
