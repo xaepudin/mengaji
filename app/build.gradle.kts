@@ -36,8 +36,8 @@ android {
   namespace = "com.quran.labs.androidquran"
 
   defaultConfig {
-    versionCode = (project.findProperty("VERSION_CODE") as String?)?.toIntOrNull() ?: 3900
-    versionName = (project.findProperty("VERSION_NAME") as String?) ?: "3.9.0"
+    versionCode = (project.findProperty("VERSION_CODE") as String?)?.toIntOrNull() ?: 31000
+    versionName = (project.findProperty("VERSION_NAME") as String?) ?: "3.10.0"
     testInstrumentationRunner = "com.quran.labs.androidquran.core.QuranTestRunner"
   }
 
