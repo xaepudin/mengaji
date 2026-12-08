@@ -8,6 +8,7 @@ import com.quran.data.model.selection.SelectionIndicator
 import com.quran.labs.androidquran.data.HafizPageAction
 import com.quran.labs.androidquran.data.HafizRevealStyle
 import com.quran.labs.androidquran.ui.translation.AyahIndicators
+import com.quran.labs.androidquran.view.HafizPageProgress
 import com.quran.page.common.data.AyahCoordinates
 import com.quran.page.common.data.PageCoordinates
 
@@ -102,6 +103,14 @@ class AyahSplitConsolidationTrackerItem(
 
   override fun applyHafizPageAction(action: HafizPageAction): Boolean {
     return imageTrackerItem.applyHafizPageAction(action)
+  }
+
+  override fun getHafizProgress(): HafizPageProgress? {
+    return imageTrackerItem.getHafizProgress()
+  }
+
+  override fun setOnHafizProgressChangedListener(listener: ((HafizPageProgress) -> Unit)?) {
+    imageTrackerItem.setOnHafizProgressChangedListener(listener)
   }
 
   override fun getAyahView(): View {

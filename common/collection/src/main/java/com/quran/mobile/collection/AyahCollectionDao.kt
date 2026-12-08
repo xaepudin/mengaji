@@ -11,6 +11,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -32,6 +33,7 @@ class AyahCollectionDao @Inject constructor(
       .asFlow()
       .mapToList(Dispatchers.IO)
       .map { rows -> rows.map { it.toModel() } }
+      .distinctUntilChanged()
   }
 
   fun collectionFlow(collectionId: Long): Flow<AyahCollection?> {
@@ -39,6 +41,7 @@ class AyahCollectionDao @Inject constructor(
       .asFlow()
       .mapToOneOrNull(Dispatchers.IO)
       .map { row -> row?.toModel() }
+      .distinctUntilChanged()
   }
 
   fun entriesFlow(collectionId: Long): Flow<List<AyahCollectionEntry>> {
@@ -46,6 +49,26 @@ class AyahCollectionDao @Inject constructor(
       .asFlow()
       .mapToList(Dispatchers.IO)
       .map { rows -> rows.map { it.toModel() } }
+      .distinctUntilChanged()
+  }
+
+  /** Emits the set of collection IDs that already contain at least one entry covering [ayah]. */
+  fun collectionIdsContainingFlow(ayah: SuraAyah): Flow<Set<Long>> {
+    return queries.collectionIdsContainingAyah(
+      sura = ayah.sura.toLong(),
+      ayah = ayah.ayah.toLong()
+    )
+      .asFlow()
+      .mapToList(Dispatchers.IO)
+      .map { it.toSet() }
+      .distinctUntilChanged()
+  }
+
+  suspend fun collectionIdsContaining(ayah: SuraAyah): Set<Long> = withContext(Dispatchers.IO) {
+    queries.collectionIdsContainingAyah(
+      sura = ayah.sura.toLong(),
+      ayah = ayah.ayah.toLong()
+    ).executeAsList().toSet()
   }
 
   suspend fun collections(): List<AyahCollection> = withContext(Dispatchers.IO) {
@@ -103,8 +126,53 @@ class AyahCollectionDao @Inject constructor(
     }
   }
 
+  /**
+   * Re-inserts a previously deleted entry at its original [position] (used for swipe-to-delete
+   * undo), shifting subsequent positions down by 1 in a single transaction.
+   */
+  suspend fun restoreEntry(
+    collectionId: Long,
+    name: String,
+    start: SuraAyah,
+    end: SuraAyah,
+    position: Int
+  ): Long = withContext(Dispatchers.IO) {
+    val now = System.currentTimeMillis()
+    val targetPos = position.coerceAtLeast(0).toLong()
+    queries.transactionWithResult {
+      queries.shiftPositionsFrom(collection_id = collectionId, position = targetPos)
+      queries.insertEntry(
+        collection_id = collectionId,
+        name = name,
+        start_sura = start.sura.toLong(),
+        start_ayah = start.ayah.toLong(),
+        end_sura = end.sura.toLong(),
+        end_ayah = end.ayah.toLong(),
+        position = targetPos,
+        created_at = now
+      )
+      queries.lastInsertRowId().executeAsOne()
+    }
+  }
+
   suspend fun renameEntry(entryId: Long, name: String) = withContext(Dispatchers.IO) {
     queries.renameEntry(name = name, _id = entryId)
+  }
+
+  suspend fun updateEntryRange(
+    entryId: Long,
+    name: String,
+    start: SuraAyah,
+    end: SuraAyah
+  ) = withContext(Dispatchers.IO) {
+    queries.updateEntryRange(
+      name = name,
+      start_sura = start.sura.toLong(),
+      start_ayah = start.ayah.toLong(),
+      end_sura = end.sura.toLong(),
+      end_ayah = end.ayah.toLong(),
+      _id = entryId
+    )
   }
 
   suspend fun deleteEntry(entryId: Long) = withContext(Dispatchers.IO) {

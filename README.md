@@ -1,110 +1,100 @@
 <div align="center">
 
-<img src="app/src/madani/res/drawable-xxhdpi/icon.png" width="120" alt="Mengaji"/>
+<img src="app/src/madani/res/drawable-xxxhdpi/icon.png" width="120" alt="Mengaji"/>
 
 # Mengaji
 
-**A calm Quran companion for reading, listening, and memorizing.**
+**A quiet, focused Quran app for reading, memorization, and study.**
 
-Mengaji is a free, open-source Quran app for Android. It is a fork of the
-excellent [Quran for Android](https://github.com/quran/quran_android) project,
-with a focus on daily reading and hifz.
+Mengaji is a free, open-source Android Quran app forked from
+[Quran for Android](https://github.com/quran/quran_android). It keeps the calm
+reading experience of the original app while adding dedicated tools for **Hifz
+practice**, **phonetic & translation search**, and **ayah collections**.
 
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/hifz-mode.png" width="30%" alt="Hifz mode with covered ayahs and one ayah revealed"/>
-  <img src="docs/screenshots/ayah-search.png" width="30%" alt="Ayah search results for bismillah"/>
-  <img src="docs/screenshots/collections.png" width="30%" alt="Collections and tags in the Bookmarks tab"/>
+  <img src="docs/screenshots/hifz-mode.png" width="30%" alt="Hifz mode with covered ayahs and floating control bar"/>
+  <img src="docs/screenshots/ayah-search.png" width="30%" alt="Unified phonetic and translation search"/>
+  <img src="docs/screenshots/collections.png" width="30%" alt="Collection reading view with continuous Arabic and translation"/>
 </p>
 
 <p align="center">
-  <sub><b>Hifz mode</b> · <b>Ayah search</b> · <b>Collections</b></sub>
+  <sub><b>Hifz mode</b> · <b>Unified search</b> · <b>Collections</b></sub>
 </p>
 
-## Made for everyday Quran time
-
-Mengaji keeps the focus on the Quran: beautiful pages, a quiet reading
-experience, and tools for learning that stay out of the way.
-
-### Read
-
-- Beautiful Madani page images.
-- Translations and tafsir in many languages.
-- Light, dark, and sepia page themes.
-- Adjustable Arabic and translation text sizes.
-- Page numbers, surah names, and juz' information while reading.
+## Highlights
 
 ### Memorize with Hifz mode
 
-Hifz mode covers the ayahs on a page so you can recite from memory, then reveal
-them as you go.
+Cover the text on any mushaf page so you can recite from memory and check
+yourself without leaving the page.
 
-- **Per ayah:** tap an ayah to reveal or hide it.
-- **Word by word:** reveal a little more with each long press.
-- **Per page:** reveal from the beginning of the page, or swipe to move through
-  ayahs one at a time.
-- **First words only:** show just the beginning of every ayah as a prompt.
-- Keep ayah number markers visible while the text is hidden.
+- **Distraction-free layout:** entering Hifz mode hides the top bar and audio
+  bar automatically, leaving a collapsible floating control bar with your page
+  progress (e.g. `2/4`), quick hide/reveal controls, first-word prompts, and
+  options.
+- **Two reveal modes:**
+  - **Top to bottom** — reveal ayahs progressively from the start of the page,
+    with optional swipe up/down gestures.
+  - **Any ayah** — tap any ayah independently to reveal or hide it.
+- **Customizable gestures with live previews:** configure short-press,
+  long-press (including word-by-word and continuous word-by-word reveal), and
+  swipe behavior independently for each reveal mode.
+- **Appearance & prompts:** choose between **Blank paper** or **Subtle tint**
+  for hidden text, show the first 1–4+ words of every ayah as memory cues, keep
+  ayah number markers visible, and optionally pin the audio bar or system
+  navigation bar while memorizing.
 
-Tap the Hifz icon in the reader to begin, and long-press it for more options.
+Tap the eye icon in the reader toolbar to enter Hifz mode, and tap the tune
+icon on the floating bar to adjust Hifz options live.
 
-### Find the ayah you remember
+### Unified search (Phonetic + Translation)
 
-Ayah search is powered by [Lafzi](https://github.com/lafzi/lafzi-android) and
-lets you search by how an ayah sounds:
+One search bar from the home screen or reader lets you find ayahs whether you
+remember how they sound, their Arabic wording, or their meaning.
 
-- Type a transliteration such as `bismillah`.
-- Or type the ayah in Arabic.
-- Matching words are highlighted in the results.
-- Tap a result to open it directly in the reader.
-- Show or hide translations in the search results from the overflow menu.
+- **Phonetic mode** (powered by [Lafzi](https://github.com/lafzi/lafzi-android)):
+  type how an ayah sounds (such as `bismillah` or `alhamdulillah`) or search in
+  Arabic, with live results, matched-word highlights, strict or flexible vowel
+  matching, optional match percentages, and inline translations.
+- **Translation mode:** switch with one tap to search keywords across your
+  downloaded translations, paired with each matching Arabic verse.
+- **Built for action:** filter results by surah, copy ayahs, save directly into
+  a collection, or tap any result to jump straight to that ayah in the reader.
 
-Open **Ayah search** from the home screen menu.
+### Study with Collections
 
-### Keep your place
+Organize verses into named lists for daily wird, lessons, dua compilations, or
+memorization plans.
 
-- **Reading bookmarks** remember where you stopped.
-- **Recent pages** help you return to what you were reading.
-- Bookmark pages and ayahs for later.
-- Highlight ayahs in five colors.
-- Reading bookmarks, recent pages, collections, highlights, and tags all live
-  together in the **Bookmarks** tab.
+- **Single or multi-ayah ranges:** add individual ayahs or multi-ayah ranges
+  (including cross-surah ranges) from the reader, search results, or the
+  collection detail screen.
+- **Effortless organization:** drag handles to reorder entries, edit ranges or
+  names anytime, swipe to remove with Undo, and launch reading right from the
+  **Bookmarks** tab.
+- **Dedicated reading view:** read an entire collection cleanly as **Cards** or
+  a **Continuous** mushaf-style block, toggle translations, adjust text size
+  (`A−` / `A+`), jump between entries, or open any entry in the reader with its
+  full ayah range highlighted.
+- **Works alongside bookmarks, highlights, and tags** in the **Bookmarks** tab.
 
-### Organize your study
+### Everyday reading & listening
 
-**Collections** are named lists of ayah ranges, perfect for a daily wird, a
-class, or a memorization plan.
-
-- Create a collection, add ayah ranges from the ayah sheet, and reorder entries.
-- Open an entry to return to its ayah range in the reader.
-- Read a collection as a dedicated list, with optional translations and a
-  continuous, page-like Arabic layout.
-- **Tags** work alongside collections for labels that cut across different
-  parts of your reading.
-
-Open Collections from the **Bookmarks** tab and tap **+** to start one.
-
-### Listen
-
-- Recitations from several reciters.
-- Repeat and playback speed controls.
-- Stream or download audio for offline listening.
-- Control playback from the reader with the built-in audio bar.
-
-### Make it yours
-
-- Arabic and translated interfaces.
-- App and page themes.
-- Translation and tafsir choices.
-- Volume-key page navigation and other reading preferences.
+- Crisp Madani mushaf pages with light, dark, and sepia page themes.
+- Translations and tafsir in many languages with adjustable text sizes.
+- Audio recitations from multiple reciters with repeat, playback speed, and
+  offline downloads.
+- English and Indonesian interface support, reading bookmarks, recent pages,
+  five highlight colors, and volume-key page navigation.
 
 ## Download
 
-Get the latest version from the
+Get the latest APK from the
 [releases page](https://github.com/xaepudin/mengaji/releases/latest).
 
-Mengaji runs on Android 7.0 and newer.
+Requires Android 7.0 (API 24) or newer.
 
 ## A note on the original project
 
@@ -113,8 +103,8 @@ Mengaji exists because of the wonderful work of the
 contributors. All credit for the original app, its data, translations, and
 infrastructure belongs to them.
 
-The main additions in this fork are **Hifz mode**, **Lafzi-powered ayah
-search**, and **collections**.
+The main additions in this fork are **Hifz mode**, **Lafzi-powered phonetic
+search** (unified with translation search), and **collections**.
 
 ## Credits
 
@@ -143,7 +133,7 @@ project.
 Bug reports and feature ideas are welcome in
 [Issues](https://github.com/xaepudin/mengaji/issues).
 
-For build and release instructions, see [DEVELOPING.md](DEVELOPING.md).
+For build, testing, and release instructions, see [DEVELOPING.md](DEVELOPING.md).
 
 ## License
 

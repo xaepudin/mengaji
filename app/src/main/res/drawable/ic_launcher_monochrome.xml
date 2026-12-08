@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+  <!-- Left open page -->
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M30.2,36.0 C38.3,36.2 46.4,38.5 52.6,43.1 L52.6,61.2 C46.2,56.8 38.3,54.7 30.2,54.5 C29.3,54.5 28.7,53.9 28.7,53.0 L28.7,37.5 C28.7,36.6 29.3,36.0 30.2,36.0 Z" />
+
+  <!-- Right open page -->
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M77.8,36.0 C69.7,36.2 61.6,38.5 55.4,43.1 L55.4,61.2 C61.8,56.8 69.7,54.7 77.8,54.5 C78.7,54.5 79.3,53.9 79.3,53.0 L79.3,37.5 C79.3,36.6 78.7,36.0 77.8,36.0 Z" />
+
+  <!-- Sleek Rehal stand -->
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M40.2,60.2 L64.9,74.5 C66.0,75.2 67.4,74.8 68.0,73.7 C68.6,72.7 68.2,71.4 67.2,70.7 L45.2,57.9 Z" />
+  <path
+      android:fillColor="#FFFFFFFF"
+      android:pathData="M67.8,60.2 L43.1,74.5 C42.0,75.2 40.6,74.8 40.0,73.7 C39.4,72.7 39.8,71.4 40.8,70.7 L62.8,57.9 Z" />
+</vector>

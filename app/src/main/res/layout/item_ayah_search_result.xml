@@ -3,18 +3,22 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="10dp"
-    android:layout_marginTop="4dp"
-    android:layout_marginEnd="10dp"
+    android:layout_marginStart="12dp"
+    android:layout_marginTop="5dp"
+    android:layout_marginEnd="12dp"
+    android:layout_marginBottom="3dp"
     android:background="@drawable/ayah_search_result_background"
     android:foreground="?attr/selectableItemBackground"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:paddingStart="14dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="12dp">
 
   <LinearLayout
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:gravity="top"
+      android:gravity="center_vertical"
       android:orientation="horizontal">
 
     <TextView
@@ -22,18 +26,49 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:textColor="@color/text_hint_color"
-        android:textSize="13sp" />
+        android:textColor="@color/sura_details_color"
+        android:textSize="12.5sp"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/result_similarity"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
+        android:background="@drawable/chip_selected_background"
+        android:paddingStart="8dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="2dp"
         android:textColor="?attr/colorAccent"
-        android:textSize="13sp"
+        android:textSize="11.5sp"
         android:textStyle="bold"
         android:visibility="gone" />
+
+    <ImageButton
+        android:id="@+id/result_action_copy"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_marginStart="4dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/ayah_search_copy_ayah"
+        android:padding="6dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_copy_24"
+        android:visibility="gone"
+        app:tint="@color/sura_details_color" />
+
+    <ImageButton
+        android:id="@+id/result_action_collection"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/add_to_collection"
+        android:padding="6dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_collection_24"
+        android:visibility="gone"
+        app:tint="@color/sura_details_color" />
 
   </LinearLayout>
 
@@ -41,7 +76,7 @@
       android:id="@+id/result_similarity_bar"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_marginTop="8dp"
+      android:layout_marginTop="6dp"
       android:importantForAccessibility="no"
       android:max="100"
       android:visibility="gone"
@@ -49,14 +84,14 @@
       app:indicatorTrackGapSize="0dp"
       app:trackColor="@color/ayah_search_similarity_track"
       app:trackCornerRadius="1.5dp"
-      app:trackThickness="3dp" />
+      app:trackThickness="2.5dp" />
 
   <TextView
       android:id="@+id/result_arabic"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_marginTop="4dp"
-      android:lineSpacingMultiplier="1.1"
+      android:layout_marginTop="8dp"
+      android:lineSpacingMultiplier="1.2"
       android:textAlignment="textStart"
       android:textColor="@color/text_primary"
       android:textDirection="rtl"
@@ -66,8 +101,9 @@
       android:id="@+id/result_translation"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_marginTop="4dp"
+      android:layout_marginTop="8dp"
       android:ellipsize="end"
+      android:lineSpacingMultiplier="1.25"
       android:maxLines="4"
       android:textAlignment="textStart"
       android:textColor="@color/ayah_search_translation"

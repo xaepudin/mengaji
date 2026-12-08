@@ -46,6 +46,8 @@
     </androidx.appcompat.widget.Toolbar>
   </FrameLayout>
 
+  <include layout="@layout/hafiz_mini_bar" />
+
   <com.quran.mobile.feature.audiobar.AudioBarWrapper
       android:id="@+id/audio_area"
       android:layout_width="match_parent"

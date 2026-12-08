@@ -12,7 +12,8 @@ import com.quran.mobile.collection.model.AyahCollection
 
 class CollectionsAdapter(
   private val onClick: (AyahCollection) -> Unit,
-  private val onLongClick: (AyahCollection) -> Unit
+  private val onLongClick: (AyahCollection) -> Unit,
+  private val onReadClick: ((AyahCollection) -> Unit)? = null
 ) : ListAdapter<AyahCollection, CollectionsAdapter.ViewHolder>(Diff) {
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -29,6 +30,13 @@ class CollectionsAdapter(
       collection.entryCount,
       collection.entryCount
     )
+    if (collection.entryCount > 0 && onReadClick != null) {
+      holder.readButton.visibility = View.VISIBLE
+      holder.readButton.setOnClickListener { onReadClick.invoke(collection) }
+    } else {
+      holder.readButton.visibility = View.GONE
+      holder.readButton.setOnClickListener(null)
+    }
     holder.itemView.setOnClickListener { onClick(collection) }
     holder.itemView.setOnLongClickListener {
       onLongClick(collection)
@@ -39,6 +47,7 @@ class CollectionsAdapter(
   class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
     val name: TextView = itemView.findViewById(R.id.collection_name)
     val count: TextView = itemView.findViewById(R.id.collection_count)
+    val readButton: View = itemView.findViewById(R.id.collection_read_button)
   }
 
   private object Diff : DiffUtil.ItemCallback<AyahCollection>() {

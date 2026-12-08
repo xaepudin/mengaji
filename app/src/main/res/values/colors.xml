@@ -77,4 +77,9 @@
   <color name="ayah_search_highlight">#66ffd54f</color>
   <color name="ayah_search_translation">#ff5f6368</color>
   <color name="ayah_search_similarity_track">#1f000000</color>
+  <color name="card_stroke_color">#18000000</color>
+  <color name="chip_background_unselected">#0e000000</color>
+  <color name="chip_background_selected">#201f6fb2</color>
+  <color name="hafiz_chip_selected">#201f6fb2</color>
+  <color name="swipe_delete_background">#ffd32f2f</color>
 </resources>

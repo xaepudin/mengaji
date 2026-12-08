@@ -34,6 +34,7 @@ import com.quran.labs.androidquran.ui.BookmarkListActivity
 import com.quran.labs.androidquran.ui.QuranActivity
 import com.quran.labs.androidquran.ui.collection.CollectionDetailActivity
 import com.quran.labs.androidquran.ui.collection.CollectionDialogs
+import com.quran.labs.androidquran.ui.collection.CollectionReadingActivity
 import com.quran.labs.androidquran.ui.helpers.BookmarkUIConverter
 import com.quran.labs.androidquran.ui.helpers.QuranListAdapter
 import com.quran.labs.androidquran.ui.helpers.QuranListAdapter.QuranTouchListener
@@ -307,6 +308,10 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
     CollectionDialogs.showCreateCollection(requireActivity(), collectionDao)
   }
 
+  override fun onReadCollection(collectionId: Long) {
+    startActivity(CollectionReadingActivity.intent(requireContext(), collectionId))
+  }
+
   override fun onClick(row: QuranRow, position: Int) {
     val bookmarksAdapter = bookmarksAdapter
     val bookmarksContextualModePresenter = bookmarksContextualModePresenter
@@ -405,17 +410,32 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
   }
 
   private fun showCollectionOptions(collection: AyahCollection) {
+    val items = if (collection.entryCount > 0) {
+      arrayOf(
+        getString(R.string.collection_read),
+        getString(R.string.collection_rename),
+        getString(R.string.collection_delete)
+      )
+    } else {
+      arrayOf(
+        getString(R.string.collection_rename),
+        getString(R.string.collection_delete)
+      )
+    }
     AlertDialog.Builder(requireContext())
       .setTitle(collection.name)
-      .setItems(
-        arrayOf(
-          getString(R.string.collection_rename),
-          getString(R.string.collection_delete)
-        )
-      ) { _, which ->
-        when (which) {
-          0 -> CollectionDialogs.showRenameCollection(requireActivity(), collectionDao, collection)
-          else -> CollectionDialogs.showDeleteCollection(requireActivity(), collectionDao, collection)
+      .setItems(items) { _, which ->
+        if (collection.entryCount > 0) {
+          when (which) {
+            0 -> startActivity(CollectionReadingActivity.intent(requireContext(), collection.id))
+            1 -> CollectionDialogs.showRenameCollection(requireActivity(), collectionDao, collection)
+            else -> CollectionDialogs.showDeleteCollection(requireActivity(), collectionDao, collection)
+          }
+        } else {
+          when (which) {
+            0 -> CollectionDialogs.showRenameCollection(requireActivity(), collectionDao, collection)
+            else -> CollectionDialogs.showDeleteCollection(requireActivity(), collectionDao, collection)
+          }
         }
       }
       .show()

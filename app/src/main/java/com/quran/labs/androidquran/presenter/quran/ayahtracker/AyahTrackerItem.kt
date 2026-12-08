@@ -11,6 +11,7 @@ import com.quran.labs.androidquran.common.QuranAyahInfo
 import com.quran.labs.androidquran.data.HafizPageAction
 import com.quran.labs.androidquran.data.HafizRevealStyle
 import com.quran.labs.androidquran.ui.translation.AyahIndicators
+import com.quran.labs.androidquran.view.HafizPageProgress
 import com.quran.mobile.translation.model.LocalTranslation
 import com.quran.page.common.data.AyahCoordinates
 import com.quran.page.common.data.PageCoordinates
@@ -106,6 +107,12 @@ open class AyahTrackerItem internal constructor(val page: Int) {
 
   /** Applies a page level hafiz action (reveal all, hide all, first word only). */
   open fun applyHafizPageAction(action: HafizPageAction): Boolean = false
+
+  /** Returns current Hifz progress for this page if supported. */
+  open fun getHafizProgress(): HafizPageProgress? = null
+
+  /** Subscribes to live Hifz reveal progress updates for this page. */
+  open fun setOnHafizProgressChangedListener(listener: ((HafizPageProgress) -> Unit)?) = Unit
 
   open fun getQuranAyahInfo(sura: Int, ayah: Int): QuranAyahInfo? = null
 

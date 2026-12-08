@@ -44,8 +44,25 @@ class ReadingEventPresenterBridge(
    * Set the highlighted sura and multiple ayah
    */
   fun setMultiAyahSelection(sura: Int, startAyah: Int, endAyah: Int, scrollToAyah: Boolean) {
+    setMultiAyahSelection(sura, startAyah, sura, endAyah, scrollToAyah)
+  }
+
+  /**
+   * Set a highlighted ayah range (within one sura or spanning multiple suras).
+   */
+  fun setMultiAyahSelection(
+    startSura: Int,
+    startAyah: Int,
+    endSura: Int,
+    endAyah: Int,
+    scrollToAyah: Boolean
+  ) {
     val selectionIndicator = if (scrollToAyah) SelectionIndicator.ScrollOnly else SelectionIndicator.None
-    val ayahSelection = AyahSelection.AyahRange(SuraAyah(sura, startAyah), SuraAyah(sura, endAyah), selectionIndicator)
+    val ayahSelection = AyahSelection.AyahRange(
+      SuraAyah(startSura, startAyah),
+      SuraAyah(endSura, endAyah),
+      selectionIndicator
+    )
     readingEventPresenter.onAyahSelection(ayahSelection)
   }
 

@@ -31,9 +31,11 @@ import androidx.appcompat.widget.AppCompatImageView;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.DisplayCutoutCompat;
 
+import android.view.HapticFeedbackConstants;
 import com.quran.data.model.SuraAyah;
 import com.quran.data.model.highlight.HighlightType;
 import com.quran.labs.androidquran.R;
+import com.quran.labs.androidquran.data.HafizCoverStyle;
 import com.quran.labs.androidquran.data.HafizRevealStyle;
 import com.quran.labs.androidquran.data.Constants;
 import com.quran.labs.androidquran.ui.helpers.AyahHighlight;
@@ -78,20 +80,32 @@ public class HighlightingImageView extends AppCompatImageView {
   // Sorted map so we use highest priority highlighting when iterating
   private final SortedMap<HighlightType, Set<AyahHighlight>> currentHighlights = new TreeMap<>();
 
+  public interface OnHafizProgressChangedListener {
+    void onHafizProgressChanged(@NonNull HafizPageProgress progress);
+  }
+
   // Hafiz mode covers every ayah on the page until it is revealed
   private boolean hafizModeEnabled = false;
   private boolean hafizPerPage = false;
   private boolean hafizShowAyahNumbers = true;
   private boolean hafizModeApplied = false;
   private int hafizFirstWordsCount = 0;
+  private HafizCoverStyle hafizCoverStyle = HafizCoverStyle.BLANK;
   private final Set<String> hafizHiddenAyahs = new HashSet<>();
   // per ayah reveal progress: key -> number of revealed words
   private final Map<String, Integer> hafizRevealedWords = new HashMap<>();
   // per page reveal progress, in words from the start of the page
   private int hafizPageRevealedWords = 0;
+  private HafizPageIndex hafizPageIndex = null;
+  private final List<RectF> cachedHafizCoveredRects = new ArrayList<>();
+  private boolean hafizCoversDirty = true;
   private final RectF hafizCoverRect = new RectF();
+  private final Paint hafizTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private float hafizTintCornerRadiusPx = 0f;
+  private float hafizTintVerticalInsetPx = 0f;
   private final Handler hafizHandler = new Handler(Looper.getMainLooper());
   private Runnable hafizContinuousRunnable = null;
+  private OnHafizProgressChangedListener hafizProgressListener = null;
 
   private boolean isNightMode;
   private boolean isColorFilterOn;
@@ -164,6 +178,11 @@ public class HighlightingImageView extends AppCompatImageView {
       dualPageHeaderFooterFontSize =
           res.getDimensionPixelSize(R.dimen.page_overlay_font_size_dualPage);
     }
+
+    final float density = context.getResources().getDisplayMetrics().density;
+    hafizTintCornerRadiusPx = 6f * density;
+    hafizTintVerticalInsetPx = 2f * density;
+    updateHafizTintPaintColor();
 
     Insetter.builder()
         .setOnApplyInsetsListener((view, insets, initialState) -> {
@@ -241,9 +260,12 @@ public class HighlightingImageView extends AppCompatImageView {
 
   public void setAyahData(AyahCoordinates ayahCoordinates) {
     this.ayahCoordinates = ayahCoordinates;
+    this.hafizPageIndex = ayahCoordinates != null ? HafizPageIndex.build(ayahCoordinates) : null;
     highlightCoordinates = new HashMap<>();
-    for (Map.Entry<String, List<AyahBounds>> entry: ayahCoordinates.getAyahCoordinates().entrySet()) {
-      highlightCoordinates.put(new SingleAyahHighlight(entry.getKey()), entry.getValue());
+    if (ayahCoordinates != null) {
+      for (Map.Entry<String, List<AyahBounds>> entry: ayahCoordinates.getAyahCoordinates().entrySet()) {
+        highlightCoordinates.put(new SingleAyahHighlight(entry.getKey()), entry.getValue());
+      }
     }
     if (hafizModeEnabled && !hafizModeApplied) {
       // the coordinates arrived after hafiz mode was turned on, so apply it now
@@ -252,18 +274,51 @@ public class HighlightingImageView extends AppCompatImageView {
       } else {
         hideAllAyahs();
       }
+    } else {
+      invalidateHafizCovers();
     }
+  }
+
+  public void setOnHafizProgressChangedListener(OnHafizProgressChangedListener listener) {
+    this.hafizProgressListener = listener;
+    notifyHafizProgressChanged();
   }
 
   public boolean isHafizModeEnabled() {
     return hafizModeEnabled;
   }
 
+  public HafizCoverStyle getHafizCoverStyle() {
+    return hafizCoverStyle;
+  }
+
   public void setHafizModeEnabled(
       boolean enabled, boolean perPage, boolean showAyahNumbers, int firstWordsCount) {
+    setHafizModeEnabled(enabled, perPage, showAyahNumbers, firstWordsCount, hafizCoverStyle);
+  }
+
+  public void setHafizModeEnabled(
+      boolean enabled,
+      boolean perPage,
+      boolean showAyahNumbers,
+      int firstWordsCount,
+      @NonNull HafizCoverStyle coverStyle) {
+    final boolean onlyCoverStyleChanged = hafizModeEnabled == enabled
+        && hafizPerPage == perPage
+        && hafizShowAyahNumbers == showAyahNumbers
+        && hafizFirstWordsCount == firstWordsCount
+        && hafizCoverStyle != coverStyle;
+    if (onlyCoverStyleChanged) {
+      hafizCoverStyle = coverStyle;
+      updateHafizTintPaintColor();
+      invalidate();
+      return;
+    }
+
     final boolean optionsChanged = hafizPerPage != perPage
         || hafizShowAyahNumbers != showAyahNumbers
-        || hafizFirstWordsCount != firstWordsCount;
+        || hafizFirstWordsCount != firstWordsCount
+        || hafizCoverStyle != coverStyle;
     if (hafizModeEnabled == enabled && !optionsChanged) {
       return;
     }
@@ -271,6 +326,8 @@ public class HighlightingImageView extends AppCompatImageView {
     hafizModeEnabled = enabled;
     hafizPerPage = perPage;
     hafizShowAyahNumbers = showAyahNumbers;
+    hafizCoverStyle = coverStyle;
+    updateHafizTintPaintColor();
     hafizModeApplied = false;
     hafizFirstWordsCount = 0;
     hafizHiddenAyahs.clear();
@@ -284,8 +341,62 @@ public class HighlightingImageView extends AppCompatImageView {
       } else {
         hideAllAyahs();
       }
+    } else {
+      invalidateHafizCovers();
     }
     invalidate();
+  }
+
+  public HafizPageProgress getHafizProgress() {
+    final HafizPageIndex index = hafizPageIndex;
+    if (index == null || index.getEntries().isEmpty()) {
+      return new HafizPageProgress(0, 0, 0, 0);
+    }
+    final List<HafizPageIndex.AyahEntry> entries = index.getEntries();
+    final int totalAyahs = entries.size();
+    final int totalWords = index.totalWords(hafizShowAyahNumbers);
+    if (!hafizModeEnabled) {
+      return new HafizPageProgress(totalAyahs, totalAyahs, totalWords, totalWords);
+    }
+    int revealedAyahs = 0;
+    int revealedWordsTotal = 0;
+    for (int i = 0; i < totalAyahs; i++) {
+      final HafizPageIndex.AyahEntry entry = entries.get(i);
+      final int ayahTotal = entry.wordCount(hafizShowAyahNumbers);
+      if (hafizPerPage) {
+        final int baseline = Math.min(hafizFirstWordsCount, ayahTotal);
+        final int wordsBefore = entry.wordsBefore(hafizShowAyahNumbers);
+        final int rev = Math.max(
+            baseline,
+            Math.max(0, Math.min(ayahTotal, hafizPageRevealedWords - wordsBefore)));
+        revealedWordsTotal += rev;
+        if (ayahTotal > 0 && rev >= ayahTotal) {
+          revealedAyahs++;
+        }
+      } else {
+        if (hafizHiddenAyahs.contains(entry.getKey())) {
+          // 0 revealed
+        } else if (hafizRevealedWords.containsKey(entry.getKey())) {
+          final int rev = Math.max(
+              Math.min(hafizFirstWordsCount, ayahTotal),
+              hafizRevealedWords.get(entry.getKey()));
+          revealedWordsTotal += Math.min(rev, ayahTotal);
+          if (ayahTotal > 0 && rev >= ayahTotal) {
+            revealedAyahs++;
+          }
+        } else if (hafizFirstWordsCount > 0 && ayahTotal > 0) {
+          final int rev = Math.min(hafizFirstWordsCount, ayahTotal);
+          revealedWordsTotal += rev;
+          if (rev >= ayahTotal) {
+            revealedAyahs++;
+          }
+        } else {
+          revealedAyahs++;
+          revealedWordsTotal += ayahTotal;
+        }
+      }
+    }
+    return new HafizPageProgress(revealedAyahs, totalAyahs, revealedWordsTotal, totalWords);
   }
 
   public boolean isAyahHidden(int sura, int ayah) {
@@ -300,19 +411,24 @@ public class HighlightingImageView extends AppCompatImageView {
 
   /** Number of words in the ayah that are currently revealed while hafiz mode is on. */
   public int getHafizRevealedWords(int sura, int ayah) {
-    final int totalWords = getHafizWordCount(sura, ayah);
+    final HafizPageIndex index = hafizPageIndex;
+    if (index == null) {
+      return 0;
+    }
+    final HafizPageIndex.AyahEntry entry = index.entry(sura, ayah);
+    if (entry == null) {
+      return 0;
+    }
+    final int totalWords = entry.wordCount(hafizShowAyahNumbers);
     // the first words baseline applies to every ayah on the page
     final int baseline = Math.min(hafizFirstWordsCount, totalWords);
     if (hafizPerPage) {
-      final int wordsBefore = getWordsBeforeAyah(sura, ayah);
-      if (wordsBefore < 0) {
-        return baseline;
-      }
+      final int wordsBefore = entry.wordsBefore(hafizShowAyahNumbers);
       final int revealedWords =
           Math.max(0, Math.min(totalWords, hafizPageRevealedWords - wordsBefore));
       return Math.max(baseline, revealedWords);
     }
-    final Integer revealedWords = hafizRevealedWords.get(ayahKey(sura, ayah));
+    final Integer revealedWords = hafizRevealedWords.get(entry.getKey());
     final int revealed = revealedWords == null ? 0 : revealedWords;
     return Math.max(baseline, revealed);
   }
@@ -346,6 +462,7 @@ public class HighlightingImageView extends AppCompatImageView {
     } else {
       toggleAyahVisibility(sura, ayah);
     }
+    performHafizHaptic();
   }
 
   /**
@@ -367,6 +484,7 @@ public class HighlightingImageView extends AppCompatImageView {
     } else {
       toggleAyahVisibility(sura, ayah);
     }
+    performHafizHaptic();
   }
 
   /**
@@ -382,9 +500,9 @@ public class HighlightingImageView extends AppCompatImageView {
 
     final boolean perPage = hafizPerPage;
     if (perPage) {
-      final int wordsBefore = getWordsBeforeAyah(sura, ayah);
-      final int totalWords = getHafizWordCount(sura, ayah);
-      if (wordsBefore < 0 || totalWords <= 0) {
+      final HafizPageIndex index = hafizPageIndex;
+      final HafizPageIndex.AyahEntry entry = index != null ? index.entry(sura, ayah) : null;
+      if (entry == null || entry.wordCount(hafizShowAyahNumbers) <= 0) {
         return;
       }
     }
@@ -397,18 +515,14 @@ public class HighlightingImageView extends AppCompatImageView {
           return;
         }
         boolean revealed = false;
-        if (perPage) {
-          final int totalWords = getHafizWordCount(sura, ayah);
-          if (totalWords > 0 && getHafizRevealedWords(sura, ayah) < totalWords) {
+        final int totalWords = getHafizWordCount(sura, ayah);
+        if (totalWords > 0 && getHafizRevealedWords(sura, ayah) < totalWords) {
+          if (perPage) {
             revealNextHafizPageWord();
-            revealed = true;
-          }
-        } else {
-          final int totalWords = getHafizWordCount(sura, ayah);
-          if (totalWords > 0 && getHafizRevealedWords(sura, ayah) < totalWords) {
+          } else {
             revealNextHafizWord(sura, ayah);
-            revealed = true;
           }
+          revealed = true;
         }
         if (revealed) {
           hafizHandler.postDelayed(this, HAFIZ_CONTINUOUS_DELAY_MS);
@@ -441,7 +555,8 @@ public class HighlightingImageView extends AppCompatImageView {
     clearHafizFirstWordsBaseline();
 
     final String key = ayahKey(sura, ayah);
-    if (ayahCoordinates == null || !ayahCoordinates.getAyahCoordinates().containsKey(key)) {
+    final HafizPageIndex index = hafizPageIndex;
+    if (index == null || index.entry(key) == null) {
       return false;
     }
 
@@ -463,15 +578,17 @@ public class HighlightingImageView extends AppCompatImageView {
     }
     clearHafizFirstWordsBaseline();
     if (hafizPerPage) {
-      final SuraAyah ayah = parseAyahKey(ayahKey);
-      if (ayah != null) {
-        revealHafizUpToAyah(ayah.sura, ayah.ayah);
+      final HafizPageIndex index = hafizPageIndex;
+      final HafizPageIndex.AyahEntry entry = index != null ? index.entry(ayahKey) : null;
+      if (entry != null) {
+        revealHafizUpToAyah(entry.getSuraAyah().sura, entry.getSuraAyah().ayah);
       }
       return;
     }
-    hafizRevealedWords.remove(ayahKey);
-    if (hafizHiddenAyahs.remove(ayahKey)) {
-      invalidate();
+    final boolean removedWords = hafizRevealedWords.remove(ayahKey) != null;
+    final boolean removedHidden = hafizHiddenAyahs.remove(ayahKey);
+    if (removedHidden || removedWords) {
+      invalidateHafizCovers();
     }
   }
 
@@ -486,8 +603,8 @@ public class HighlightingImageView extends AppCompatImageView {
       revealAyah(sura, ayah);
       return;
     }
-    if (!hafizHiddenAyahs.contains(ayahKey(sura, ayah))
-        && !hafizRevealedWords.containsKey(ayahKey(sura, ayah))) {
+    final String key = ayahKey(sura, ayah);
+    if (!hafizHiddenAyahs.contains(key) && !hafizRevealedWords.containsKey(key)) {
       // already fully revealed
       return;
     }
@@ -499,17 +616,25 @@ public class HighlightingImageView extends AppCompatImageView {
     if (!hafizModeEnabled || !hafizPerPage) {
       return;
     }
-    for (SuraAyah ayah : pageAyahs()) {
-      final int totalWords = getHafizWordCount(ayah.sura, ayah.ayah);
+    final HafizPageIndex index = hafizPageIndex;
+    if (index == null) {
+      return;
+    }
+    final List<HafizPageIndex.AyahEntry> entries = index.getEntries();
+    for (int i = 0; i < entries.size(); i++) {
+      final HafizPageIndex.AyahEntry entry = entries.get(i);
+      final int totalWords = entry.wordCount(hafizShowAyahNumbers);
       if (totalWords <= 0) {
         continue;
       }
-      final int revealedWords = getHafizRevealedWords(ayah.sura, ayah.ayah);
+      final int wordsBefore = entry.wordsBefore(hafizShowAyahNumbers);
+      final int baseline = Math.min(hafizFirstWordsCount, totalWords);
+      final int revealedWords = Math.max(
+          baseline,
+          Math.max(0, Math.min(totalWords, hafizPageRevealedWords - wordsBefore)));
       if (revealedWords < totalWords) {
-        final int wordsBefore = getWordsBeforeAyah(ayah.sura, ayah.ayah);
-        hafizPageRevealedWords =
-            Math.max(hafizPageRevealedWords, wordsBefore + revealedWords + 1);
-        invalidate();
+        hafizPageRevealedWords = Math.max(hafizPageRevealedWords, wordsBefore + revealedWords + 1);
+        invalidateHafizCovers();
         return;
       }
     }
@@ -521,17 +646,23 @@ public class HighlightingImageView extends AppCompatImageView {
       return;
     }
     clearHafizFirstWordsBaseline();
-    for (SuraAyah ayah : pageAyahs()) {
-      final int totalWords = getHafizWordCount(ayah.sura, ayah.ayah);
+    final HafizPageIndex index = hafizPageIndex;
+    if (index == null) {
+      return;
+    }
+    final List<HafizPageIndex.AyahEntry> entries = index.getEntries();
+    for (int i = 0; i < entries.size(); i++) {
+      final HafizPageIndex.AyahEntry entry = entries.get(i);
+      final int totalWords = entry.wordCount(hafizShowAyahNumbers);
       if (totalWords <= 0) {
         continue;
       }
-      final int wordsBefore = getWordsBeforeAyah(ayah.sura, ayah.ayah);
+      final int wordsBefore = entry.wordsBefore(hafizShowAyahNumbers);
       final int revealedWords =
           Math.max(0, Math.min(totalWords, hafizPageRevealedWords - wordsBefore));
       if (revealedWords < totalWords) {
         hafizPageRevealedWords = wordsBefore + totalWords;
-        invalidate();
+        invalidateHafizCovers();
         return;
       }
     }
@@ -543,24 +674,29 @@ public class HighlightingImageView extends AppCompatImageView {
       return;
     }
     clearHafizFirstWordsBaseline();
-    int wordsBefore = 0;
+    final HafizPageIndex index = hafizPageIndex;
+    if (index == null) {
+      return;
+    }
     int targetStart = -1;
-    for (SuraAyah ayah : pageAyahs()) {
-      final int totalWords = getHafizWordCount(ayah.sura, ayah.ayah);
+    final List<HafizPageIndex.AyahEntry> entries = index.getEntries();
+    for (int i = 0; i < entries.size(); i++) {
+      final HafizPageIndex.AyahEntry entry = entries.get(i);
+      final int totalWords = entry.wordCount(hafizShowAyahNumbers);
       if (totalWords <= 0) {
         continue;
       }
+      final int wordsBefore = entry.wordsBefore(hafizShowAyahNumbers);
       final int revealedWords =
           Math.max(0, Math.min(totalWords, hafizPageRevealedWords - wordsBefore));
       if (revealedWords > 0) {
         // this is the last ayah with at least one revealed word
         targetStart = wordsBefore;
       }
-      wordsBefore += totalWords;
     }
     if (targetStart >= 0) {
       hafizPageRevealedWords = targetStart;
-      invalidate();
+      invalidateHafizCovers();
     }
   }
 
@@ -574,7 +710,7 @@ public class HighlightingImageView extends AppCompatImageView {
     hafizRevealedWords.clear();
     hafizPageRevealedWords = getTotalPageWords();
     hafizModeApplied = true;
-    invalidate();
+    invalidateHafizCovers();
   }
 
   /** Covers every ayah on the page (used by the hafiz mode toolbar menu). */
@@ -586,11 +722,11 @@ public class HighlightingImageView extends AppCompatImageView {
     hafizHiddenAyahs.clear();
     hafizRevealedWords.clear();
     hafizPageRevealedWords = 0;
-    if (!hafizPerPage && ayahCoordinates != null) {
-      hafizHiddenAyahs.addAll(ayahCoordinates.getAyahCoordinates().keySet());
+    if (!hafizPerPage && hafizPageIndex != null) {
+      hafizHiddenAyahs.addAll(hafizPageIndex.getEntryByKey().keySet());
     }
     hafizModeApplied = true;
-    invalidate();
+    invalidateHafizCovers();
   }
 
   /** Reveals only the first word of every ayah on the page. */
@@ -603,7 +739,7 @@ public class HighlightingImageView extends AppCompatImageView {
   }
 
   private void applyHafizFirstWords() {
-    if (ayahCoordinates == null) {
+    if (hafizPageIndex == null) {
       // the coordinates are not ready yet, setAyahData will apply this state later
       return;
     }
@@ -611,7 +747,7 @@ public class HighlightingImageView extends AppCompatImageView {
     hafizRevealedWords.clear();
     hafizPageRevealedWords = 0;
     hafizModeApplied = true;
-    invalidate();
+    invalidateHafizCovers();
   }
 
   private void clearHafizFirstWordsBaseline() {
@@ -622,15 +758,13 @@ public class HighlightingImageView extends AppCompatImageView {
     }
     final int count = hafizFirstWordsCount;
     hafizFirstWordsCount = 0;
-    if (ayahCoordinates != null) {
+    final HafizPageIndex index = hafizPageIndex;
+    if (index != null) {
       // keep the revealed first words of each ayah and continue from there
-      for (String key : ayahCoordinates.getAyahCoordinates().keySet()) {
-        final SuraAyah ayah = parseAyahKey(key);
-        if (ayah != null) {
-          final int totalWords = getHafizWordCount(ayah.sura, ayah.ayah);
-          if (totalWords > 0) {
-            hafizRevealedWords.put(key, Math.min(count, totalWords));
-          }
+      for (HafizPageIndex.AyahEntry entry : index.getEntries()) {
+        final int totalWords = entry.wordCount(hafizShowAyahNumbers);
+        if (totalWords > 0) {
+          hafizRevealedWords.put(entry.getKey(), Math.min(count, totalWords));
         }
       }
     }
@@ -642,13 +776,18 @@ public class HighlightingImageView extends AppCompatImageView {
       return;
     }
     clearHafizFirstWordsBaseline();
-    final int wordsBefore = getWordsBeforeAyah(sura, ayah);
-    final int totalWords = getHafizWordCount(sura, ayah);
-    if (wordsBefore < 0 || totalWords <= 0) {
+    final HafizPageIndex index = hafizPageIndex;
+    final HafizPageIndex.AyahEntry entry = index != null ? index.entry(sura, ayah) : null;
+    if (entry == null) {
       return;
     }
+    final int totalWords = entry.wordCount(hafizShowAyahNumbers);
+    if (totalWords <= 0) {
+      return;
+    }
+    final int wordsBefore = entry.wordsBefore(hafizShowAyahNumbers);
     hafizPageRevealedWords = Math.max(hafizPageRevealedWords, wordsBefore + totalWords);
-    invalidate();
+    invalidateHafizCovers();
   }
 
   private void setHafizRevealedWords(int sura, int ayah, int revealedWords) {
@@ -667,95 +806,64 @@ public class HighlightingImageView extends AppCompatImageView {
     } else {
       hafizHiddenAyahs.remove(key);
       hafizRevealedWords.put(key, revealedWords);
-      invalidate();
+      invalidateHafizCovers();
     }
   }
 
   private void coverAyah(String ayahKey) {
     hafizHiddenAyahs.add(ayahKey);
     hafizRevealedWords.remove(ayahKey);
-    invalidate();
+    invalidateHafizCovers();
   }
 
   private void uncoverAyah(String ayahKey) {
     hafizHiddenAyahs.remove(ayahKey);
     hafizRevealedWords.remove(ayahKey);
+    invalidateHafizCovers();
+  }
+
+  private void invalidateHafizCovers() {
+    hafizCoversDirty = true;
+    notifyHafizProgressChanged();
     invalidate();
   }
 
+  private void notifyHafizProgressChanged() {
+    final OnHafizProgressChangedListener listener = hafizProgressListener;
+    if (listener != null) {
+      listener.onHafizProgressChanged(getHafizProgress());
+    }
+  }
+
+  private void performHafizHaptic() {
+    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+  }
+
   private int getHafizWordCount(int sura, int ayah) {
-    final AyahCoordinates coordinates = ayahCoordinates;
-    if (coordinates == null) {
+    final HafizPageIndex index = hafizPageIndex;
+    if (index == null) {
       return 0;
     }
-    return HafizRevealBounds.INSTANCE.wordCount(
-        coordinates, new SuraAyah(sura, ayah), hafizShowAyahNumbers);
+    final HafizPageIndex.AyahEntry entry = index.entry(sura, ayah);
+    return entry == null ? 0 : entry.wordCount(hafizShowAyahNumbers);
   }
 
   private int getTotalPageWords() {
-    int totalWords = 0;
-    for (SuraAyah ayah : pageAyahs()) {
-      totalWords += getHafizWordCount(ayah.sura, ayah.ayah);
-    }
-    return totalWords;
-  }
-
-  private int getWordsBeforeAyah(int sura, int ayah) {
-    int wordsBefore = 0;
-    for (SuraAyah pageAyah : pageAyahs()) {
-      if (pageAyah.sura == sura && pageAyah.ayah == ayah) {
-        return wordsBefore;
-      }
-      wordsBefore += getHafizWordCount(pageAyah.sura, pageAyah.ayah);
-    }
-    return -1;
-  }
-
-  private List<SuraAyah> pageAyahs() {
-    final AyahCoordinates coordinates = ayahCoordinates;
-    if (coordinates == null) {
-      return Collections.emptyList();
-    }
-    final List<SuraAyah> ayahs = new ArrayList<>();
-    for (String key : coordinates.getAyahCoordinates().keySet()) {
-      final SuraAyah ayah = parseAyahKey(key);
-      if (ayah != null) {
-        ayahs.add(ayah);
-      }
-    }
-    Collections.sort(ayahs);
-    return ayahs;
-  }
-
-  private static SuraAyah parseAyahKey(String ayahKey) {
-    final int separator = ayahKey.indexOf(':');
-    if (separator <= 0) {
-      return null;
-    }
-    try {
-      return new SuraAyah(
-          Integer.parseInt(ayahKey.substring(0, separator)),
-          Integer.parseInt(ayahKey.substring(separator + 1)));
-    } catch (NumberFormatException e) {
-      return null;
-    }
+    final HafizPageIndex index = hafizPageIndex;
+    return index == null ? 0 : index.totalWords(hafizShowAyahNumbers);
   }
 
   private void hideAllAyahs() {
-    final AyahCoordinates coordinates = ayahCoordinates;
-    if (coordinates == null) {
-      return;
-    }
-
-    final Set<String> ayahKeys = coordinates.getAyahCoordinates().keySet();
-    if (ayahKeys.isEmpty()) {
+    final HafizPageIndex index = hafizPageIndex;
+    if (index == null || index.getEntries().isEmpty()) {
       return;
     }
 
     hafizRevealedWords.clear();
     hafizPageRevealedWords = 0;
     hafizHiddenAyahs.clear();
-    for (String ayahKey : ayahKeys) {
+    for (HafizPageIndex.AyahEntry entry : index.getEntries()) {
+      final String ayahKey = entry.getKey();
       final boolean active = isActivelyHighlighted(ayahKey);
       if (hafizPerPage) {
         if (active) {
@@ -767,7 +875,7 @@ public class HighlightingImageView extends AppCompatImageView {
       }
     }
     hafizModeApplied = true;
-    invalidate();
+    invalidateHafizCovers();
   }
 
   private boolean isActivelyHighlighted(String ayahKey) {
@@ -806,7 +914,13 @@ public class HighlightingImageView extends AppCompatImageView {
     }
     // Re-init overlay params color based on the new night mode setting
     initOverlayParamsColor();
+    updateHafizTintPaintColor();
     adjustNightMode();
+  }
+
+  private void updateHafizTintPaintColor() {
+    hafizTintPaint.setStyle(Paint.Style.FILL);
+    hafizTintPaint.setColor(isNightMode ? 0x1EFFFFFF : 0x14212529);
   }
 
   class AnimationUpdateListener implements ValueAnimator.AnimatorUpdateListener, Animator.AnimatorListener {
@@ -1137,6 +1251,11 @@ public class HighlightingImageView extends AppCompatImageView {
     // Restore the canvas to remove any clippings so the remaining highlights/drawers don't get clipped
     canvas.restore();
 
+    // Draw subtle placeholder bars for covered ayahs when SUBTLE_TINT cover style is chosen
+    if (hafizModeEnabled && hafizCoverStyle == HafizCoverStyle.SUBTLE_TINT) {
+      drawHafizTintedCovers(canvas);
+    }
+
     // Draw remaining highlights (other than HIDE, COLOR)
     if (pageCoordinates != null) {
       highlightsDrawer.draw(pageCoordinates, canvas, this);
@@ -1161,65 +1280,94 @@ public class HighlightingImageView extends AppCompatImageView {
     }
   }
 
-  private void drawHafizCovers(Canvas canvas) {
-    final AyahCoordinates coordinates = ayahCoordinates;
-    if (coordinates == null) {
+  private void rebuildHafizCoveredRectsIfNeeded() {
+    if (!hafizCoversDirty) {
+      return;
+    }
+    hafizCoversDirty = false;
+    cachedHafizCoveredRects.clear();
+
+    final HafizPageIndex index = hafizPageIndex;
+    if (!hafizModeEnabled || index == null) {
       return;
     }
 
+    final List<HafizPageIndex.AyahEntry> entries = index.getEntries();
     if (hafizPerPage) {
-      for (SuraAyah ayah : pageAyahs()) {
-        final int totalWords = getHafizWordCount(ayah.sura, ayah.ayah);
+      for (int i = 0; i < entries.size(); i++) {
+        final HafizPageIndex.AyahEntry entry = entries.get(i);
+        final int totalWords = entry.wordCount(hafizShowAyahNumbers);
         if (totalWords <= 0) {
           continue;
         }
-        final int revealedWords = getHafizRevealedWords(ayah.sura, ayah.ayah);
+        final int baseline = Math.min(hafizFirstWordsCount, totalWords);
+        final int wordsBefore = entry.wordsBefore(hafizShowAyahNumbers);
+        final int revealedWords = Math.max(
+            baseline,
+            Math.max(0, Math.min(totalWords, hafizPageRevealedWords - wordsBefore)));
         if (revealedWords >= totalWords) {
           continue;
         }
-        clipHafizCover(canvas, coordinates, ayah, revealedWords);
+        index.appendCoveredBounds(entry, revealedWords, hafizShowAyahNumbers, cachedHafizCoveredRects);
       }
     } else {
-      for (String key : coordinates.getAyahCoordinates().keySet()) {
-        final SuraAyah ayah = parseAyahKey(key);
-        if (ayah == null) {
-          continue;
-        }
+      for (int i = 0; i < entries.size(); i++) {
+        final HafizPageIndex.AyahEntry entry = entries.get(i);
+        final String key = entry.getKey();
         if (hafizHiddenAyahs.contains(key)) {
-          clipHafizCover(canvas, coordinates, ayah, 0);
+          index.appendCoveredBounds(entry, 0, hafizShowAyahNumbers, cachedHafizCoveredRects);
           continue;
         }
-        final int totalWords = getHafizWordCount(ayah.sura, ayah.ayah);
-        if (hafizRevealedWords.containsKey(key)) {
-          final int revealedWords = hafizRevealedWords.get(key);
-          if (totalWords <= 0 || revealedWords < totalWords) {
-            clipHafizCover(canvas, coordinates, ayah, revealedWords);
+        final int totalWords = entry.wordCount(hafizShowAyahNumbers);
+        final Integer trackedRevealed = hafizRevealedWords.get(key);
+        if (trackedRevealed != null) {
+          if (totalWords <= 0 || trackedRevealed < totalWords) {
+            index.appendCoveredBounds(
+                entry, trackedRevealed, hafizShowAyahNumbers, cachedHafizCoveredRects);
           }
         } else if (hafizFirstWordsCount > 0 && totalWords > 0) {
-          // ayahs that are not tracked are fully revealed, but the first words baseline
-          // keeps their leading words covered
           final int revealedWords = Math.min(hafizFirstWordsCount, totalWords);
           if (revealedWords < totalWords) {
-            clipHafizCover(canvas, coordinates, ayah, revealedWords);
+            index.appendCoveredBounds(
+                entry, revealedWords, hafizShowAyahNumbers, cachedHafizCoveredRects);
           }
         }
       }
     }
   }
 
-  private void clipHafizCover(
-      Canvas canvas,
-      AyahCoordinates coordinates,
-      SuraAyah ayah,
-      int revealedWords
-  ) {
-    final List<RectF> coveredBounds = HafizRevealBounds.INSTANCE.coveredBounds(
-        coordinates, ayah, revealedWords, hafizShowAyahNumbers);
-    for (RectF bounds : coveredBounds) {
-      hafizCoverRect.set(bounds);
-      getImageMatrix().mapRect(hafizCoverRect);
-      hafizCoverRect.offset(getPaddingLeft(), getPaddingTop());
+  private void drawHafizCovers(Canvas canvas) {
+    rebuildHafizCoveredRectsIfNeeded();
+    if (cachedHafizCoveredRects.isEmpty()) {
+      return;
+    }
+    final Matrix imageMatrix = getImageMatrix();
+    final int padLeft = getPaddingLeft();
+    final int padTop = getPaddingTop();
+    for (int i = 0; i < cachedHafizCoveredRects.size(); i++) {
+      hafizCoverRect.set(cachedHafizCoveredRects.get(i));
+      imageMatrix.mapRect(hafizCoverRect);
+      hafizCoverRect.offset(padLeft, padTop);
       clipOutRect(canvas, hafizCoverRect);
+    }
+  }
+
+  private void drawHafizTintedCovers(Canvas canvas) {
+    if (cachedHafizCoveredRects.isEmpty()) {
+      return;
+    }
+    final Matrix imageMatrix = getImageMatrix();
+    final int padLeft = getPaddingLeft();
+    final int padTop = getPaddingTop();
+    for (int i = 0; i < cachedHafizCoveredRects.size(); i++) {
+      hafizCoverRect.set(cachedHafizCoveredRects.get(i));
+      imageMatrix.mapRect(hafizCoverRect);
+      hafizCoverRect.offset(padLeft, padTop);
+      if (hafizCoverRect.height() > hafizTintVerticalInsetPx * 4f) {
+        hafizCoverRect.inset(0f, hafizTintVerticalInsetPx);
+      }
+      canvas.drawRoundRect(
+          hafizCoverRect, hafizTintCornerRadiusPx, hafizTintCornerRadiusPx, hafizTintPaint);
     }
   }
 

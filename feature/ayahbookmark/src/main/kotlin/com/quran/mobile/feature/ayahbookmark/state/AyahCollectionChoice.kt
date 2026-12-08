@@ -7,5 +7,6 @@ import androidx.compose.runtime.Immutable
 data class AyahCollectionChoice(
   val id: Long,
   val name: String,
-  val entryCount: Int
+  val entryCount: Int,
+  val isIncluded: Boolean = false
 )

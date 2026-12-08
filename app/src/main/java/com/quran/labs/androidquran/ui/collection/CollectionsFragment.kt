@@ -50,7 +50,10 @@ class CollectionsFragment : Fragment() {
       onClick = { collection ->
         startActivity(CollectionDetailActivity.intent(requireContext(), collection.id))
       },
-      onLongClick = ::showCollectionOptions
+      onLongClick = ::showCollectionOptions,
+      onReadClick = { collection ->
+        startActivity(CollectionReadingActivity.intent(requireContext(), collection.id))
+      }
     )
     recyclerView.layoutManager = LinearLayoutManager(requireContext())
     recyclerView.adapter = adapter
@@ -84,18 +87,33 @@ class CollectionsFragment : Fragment() {
   }
 
   private fun showCollectionOptions(collection: AyahCollection) {
+    val items = if (collection.entryCount > 0) {
+      arrayOf(
+        getString(R.string.collection_read),
+        getString(R.string.collection_rename),
+        getString(R.string.collection_delete)
+      )
+    } else {
+      arrayOf(
+        getString(R.string.collection_rename),
+        getString(R.string.collection_delete)
+      )
+    }
     AlertDialog.Builder(requireContext())
       .setTitle(collection.name)
-      .setItems(
-        arrayOf(
-          getString(R.string.collection_rename),
-          getString(R.string.collection_delete)
-        )
-      ) { _, which ->
-        if (which == 0) {
-          CollectionDialogs.showRenameCollection(requireActivity(), collectionDao, collection)
+      .setItems(items) { _, which ->
+        if (collection.entryCount > 0) {
+          when (which) {
+            0 -> startActivity(CollectionReadingActivity.intent(requireContext(), collection.id))
+            1 -> CollectionDialogs.showRenameCollection(requireActivity(), collectionDao, collection)
+            else -> CollectionDialogs.showDeleteCollection(requireActivity(), collectionDao, collection)
+          }
         } else {
-          CollectionDialogs.showDeleteCollection(requireActivity(), collectionDao, collection)
+          if (which == 0) {
+            CollectionDialogs.showRenameCollection(requireActivity(), collectionDao, collection)
+          } else {
+            CollectionDialogs.showDeleteCollection(requireActivity(), collectionDao, collection)
+          }
         }
       }
       .show()

@@ -1,21 +1,25 @@
 package com.quran.labs.androidquran.ayahsearch
 
 import android.database.sqlite.SQLiteDatabase
-import org.json.JSONArray
-import org.json.JSONObject
+import android.util.LruCache
 import kotlin.math.floor
 import kotlin.math.min
 
 /**
  * Runs Lafzi searches against the bundled `lafzi.sqlite` database.
  *
- * The database is the index produced by the Lafzi project (lafzi-android / lafzi-indexer,
- * GPL-3.0). It contains the Uthmani ayah text, the vocal and non-vocal trigram indexes, and the
- * `quran_text` FTS table used for direct Arabic searches.
+ * Optimised for low latency and live debounced typing:
+ * - Candidate accumulation runs in a single pass across thresholds (`0.9` -> `0.8` -> `0.7`).
+ * - Trigram postings and ayah records are fetched in batched SQLite `IN` queries and cached in
+ *   memory via [LruCache].
+ * - Postings are parsed via [LafziPostingsParser] directly into primitive [IntArray]s.
  *
  * This class is intentionally synchronous; callers should invoke it off the main thread.
  */
 class LafziSearchEngine(private val database: SQLiteDatabase) {
+
+  private val postingsCache = LruCache<String, TrigramPostings>(POSTINGS_CACHE_SIZE)
+  private val ayahCache = LruCache<Int, AyahRecord>(AYAH_CACHE_SIZE)
 
   /**
    * Returns matching ayahs for [query]. Latin queries use Lafzi's phonetic trigram search, while
@@ -34,13 +38,15 @@ class LafziSearchEngine(private val database: SQLiteDatabase) {
   }
 
   /**
-   * Loads the Arabic text for the given global ayah ids. Used by the collection reading screen,
-   * which needs text without running a search.
+   * Loads the Arabic text for the given global ayah ids in batched queries while preserving input
+   * order. Used by the collection reading screen, which needs text without running a search.
    */
   fun loadAyahTexts(ids: List<Int>): List<AyahText> {
+    if (ids.isEmpty()) return emptyList()
+    val loaded = loadAyahs(ids)
     val results = ArrayList<AyahText>(ids.size)
     for (id in ids) {
-      val ayah = loadAyah(id, isVocal = true) ?: continue
+      val ayah = loaded[id] ?: continue
       results += AyahText(ayah.id, ayah.sura, ayah.ayah, ayah.displayText)
     }
     return results
@@ -68,24 +74,86 @@ class LafziSearchEngine(private val database: SQLiteDatabase) {
       return emptyList()
     }
 
-    // Lafzi tries a strict threshold first and progressively relaxes it. The final threshold it
-    // checks is 0.7, after which it gives up rather than showing very loose matches.
-    var documents = emptyList<MatchedDocument>()
-    for (tenths in 9 downTo 7) {
-      documents = findDocuments(query, isVocal, tenths / 10.0)
-      if (documents.isNotEmpty()) {
-        break
+    val trigrams = LafziTrigramExtractor.extract(query)
+    if (trigrams.isEmpty()) {
+      return emptyList()
+    }
+
+    // Batch-load all required trigram postings once (using LRU cache for hits)
+    val postingsByTerm = loadPostings(trigrams.keys, isVocal)
+    if (postingsByTerm.isEmpty()) {
+      return emptyList()
+    }
+
+    // Single-pass candidate accumulation across all trigrams
+    val documents = HashMap<Int, MatchedDocument>(256)
+    for ((term, trigram) in trigrams) {
+      val postings = postingsByTerm[term] ?: continue
+      val entryCount = postings.size
+      val ayahIds = postings.ayahIds
+      val offsets = postings.posOffsets
+      val allPositions = postings.positions
+      for (i in 0 until entryCount) {
+        val ayahId = ayahIds[i]
+        val start = offsets[i]
+        val end = offsets[i + 1]
+        val count = end - start
+
+        val document = documents[ayahId]
+        if (document == null) {
+          val created = MatchedDocument(ayahId = ayahId, matchedTrigramsCount = 1)
+          created.appendPositions(allPositions, start, end)
+          documents[ayahId] = created
+        } else {
+          // A repeated trigram in the query should not count more often than it occurs in the
+          // ayah. This mirrors Lafzi's `min(query frequency, ayah frequency)` rule.
+          document.matchedTrigramsCount += min(trigram.frequency, count)
+          document.appendPositions(allPositions, start, end)
+        }
       }
     }
+
     if (documents.isEmpty()) {
       return emptyList()
     }
 
+    // Evaluate thresholds 0.9 -> 0.8 -> 0.7 in memory against the already-accumulated candidates
     val maxScore = query.length - 2
-    val results = ArrayList<RankedResult>(documents.size)
-    for (document in documents) {
-      val ayah = loadAyah(document.ayahId, isVocal) ?: continue
-      val computedRanges = highlightLatinMatch(document.lis, ayah.mappingPositions)
+    var filtered: List<MatchedDocument> = emptyList()
+    for (tenths in 9 downTo 7) {
+      val minScore = (tenths / 10.0) * maxScore
+      val candidates = ArrayList<MatchedDocument>()
+      for (document in documents.values) {
+        if (document.matchedTrigramsCount >= minScore) {
+          candidates += document
+        }
+      }
+      if (candidates.isNotEmpty()) {
+        filtered = candidates
+        break
+      }
+    }
+    if (filtered.isEmpty()) {
+      return emptyList()
+    }
+
+    for (document in filtered) {
+      val lis = LafziScoring.longestContiguousSubsequenceInPlace(
+        document.positionsBuffer,
+        document.positionsSize,
+        MAX_GAP
+      )
+      document.lis = lis
+      document.score = lis.size * LafziScoring.reciprocalDiffAverage(lis)
+    }
+
+    // Batch-load all matching ayahs in a single query (with cache hits reused)
+    val ayahMap = loadAyahs(filtered.map { it.ayahId })
+    val results = ArrayList<RankedResult>(filtered.size)
+    for (document in filtered) {
+      val ayah = ayahMap[document.ayahId] ?: continue
+      val mappingPositions = if (isVocal) ayah.vocalMapping else ayah.nonVocalMapping
+      val computedRanges = highlightLatinMatch(document.lis, mappingPositions)
       document.score += wordBoundaryBonus(ayah.text, computedRanges)
       // Muqathaat ayahs display a shorter Uthmani form than the text the positions refer to.
       val highlightRanges = if (ayah.canHighlight) computedRanges else emptyList()
@@ -103,92 +171,97 @@ class LafziSearchEngine(private val database: SQLiteDatabase) {
     return results.map { it.toSearchResult() }
   }
 
-  private fun findDocuments(
-    query: String,
-    isVocal: Boolean,
-    threshold: Double
-  ): List<MatchedDocument> {
-    val trigrams = LafziTrigramExtractor.extract(query)
-    if (trigrams.isEmpty()) {
-      return emptyList()
+  private fun loadPostings(terms: Set<String>, isVocal: Boolean): Map<String, TrigramPostings> {
+    val result = HashMap<String, TrigramPostings>(terms.size * 2)
+    val prefix = if (isVocal) "v:" else "n:"
+    val missing = ArrayList<String>()
+
+    for (term in terms) {
+      val cached = postingsCache.get(prefix + term)
+      if (cached != null) {
+        if (cached.size > 0) {
+          result[term] = cached
+        }
+      } else {
+        missing += term
+      }
     }
 
-    val documents = HashMap<Int, MatchedDocument>()
-    for ((term, trigram) in trigrams) {
-      val post = indexPost(term, isVocal) ?: continue
-      val keys = post.keys()
-      while (keys.hasNext()) {
-        val key = keys.next()
-        val ayahId = key.toIntOrNull() ?: continue
-        val positions = post.optJSONArray(key)?.toIntList() ?: continue
+    if (missing.isEmpty()) return result
 
-        val document = documents[ayahId]
-        if (document == null) {
-          documents[ayahId] = MatchedDocument(
-            ayahId = ayahId,
-            matchedTrigramsCount = 1,
-            matchedTerms = hashMapOf(term to positions)
-          )
-        } else {
-          // A repeated trigram in the query should not count more often than it occurs in the
-          // ayah. This mirrors Lafzi's `min(query frequency, ayah frequency)` rule.
-          document.matchedTrigramsCount += min(trigram.frequency, positions.size)
-          document.matchedTerms[term] = positions
+    val table = if (isVocal) VOCAL_INDEX_TABLE else NON_VOCAL_INDEX_TABLE
+    var offset = 0
+    while (offset < missing.size) {
+      val end = min(offset + SQL_BATCH_SIZE, missing.size)
+      val batchSize = end - offset
+      val placeholders = buildPlaceholders(batchSize)
+      val args = Array(batchSize) { missing[offset + it] }
+      val foundInBatch = HashSet<String>(batchSize * 2)
+
+      database.rawQuery(
+        "SELECT $COL_TERM, $COL_POST FROM $table WHERE $COL_TERM IN ($placeholders)",
+        args
+      ).use { cursor ->
+        while (cursor.moveToNext()) {
+          val term = cursor.getString(0) ?: continue
+          val parsed = LafziPostingsParser.parse(cursor.getString(1))
+          postingsCache.put(prefix + term, parsed)
+          foundInBatch += term
+          if (parsed.size > 0) {
+            result[term] = parsed
+          }
         }
       }
+
+      // Cache negative lookups too so repeated typing doesn't re-query nonexistent trigrams
+      for (i in offset until end) {
+        val term = missing[i]
+        if (term !in foundInBatch) {
+          postingsCache.put(prefix + term, TrigramPostings.EMPTY)
+        }
+      }
+      offset = end
     }
 
-    val minScore = threshold * (query.length - 2)
-    val filtered = documents.values.filter { it.matchedTrigramsCount >= minScore }
-    for (document in filtered) {
-      val flattened = document.matchedTerms.values.flatten()
-      val lis = LafziScoring.longestContiguousSubsequence(flattened, MAX_GAP)
-      document.lis = lis
-      document.score = lis.size * LafziScoring.reciprocalDiffAverage(lis)
-    }
-    return filtered
-  }
-
-  private fun indexPost(term: String, isVocal: Boolean): JSONObject? {
-    val table = if (isVocal) VOCAL_INDEX_TABLE else NON_VOCAL_INDEX_TABLE
-    database.rawQuery(
-      "SELECT $COL_POST FROM $table WHERE $COL_TERM = ? LIMIT 1",
-      arrayOf(term)
-    ).use { cursor ->
-      if (!cursor.moveToFirst()) {
-        return null
-      }
-      val json = cursor.getString(0) ?: return null
-      return try {
-        JSONObject(json)
-      } catch (exception: Exception) {
-        null
-      }
-    }
+    return result
   }
 
   private fun highlightLatinMatch(
-    lis: List<Int>,
-    mappingPositions: List<Int>
+    lis: IntArray,
+    mappingPositions: IntArray
   ): List<IntRange> {
     if (lis.isEmpty() || mappingPositions.isEmpty()) {
       return emptyList()
     }
 
-    // Each matched trigram covers three phonetic characters. Map those back to positions in the
-    // original Arabic text so the result list can highlight the words the user searched for.
-    val phoneticPositions = LinkedHashSet<Int>()
-    for (position in lis) {
-      phoneticPositions.add(position)
-      phoneticPositions.add(position + 1)
-      phoneticPositions.add(position + 2)
+    // Each matched trigram covers three phonetic characters (position, position+1, position+2).
+    // Since `lis` is already sorted ascending, we can deduplicate phonetic positions linearly
+    // without allocating a HashSet or boxing ints.
+    val mappingSize = mappingPositions.size
+    val realPositions = IntArray(lis.size * 3)
+    var realCount = 0
+    var lastPhonetic = Int.MIN_VALUE
+
+    for (i in lis.indices) {
+      val base = lis[i]
+      for (delta in 0..2) {
+        val phoneticPos = base + delta
+        if (phoneticPos > lastPhonetic) {
+          lastPhonetic = phoneticPos
+          val mappingIndex = phoneticPos - 1
+          if (mappingIndex in 0 until mappingSize) {
+            realPositions[realCount++] = mappingPositions[mappingIndex]
+          }
+        }
+      }
     }
 
-    val realPositions = phoneticPositions.mapNotNull { phoneticPosition ->
-      val index = phoneticPosition - 1
-      if (index in mappingPositions.indices) mappingPositions[index] else null
-    }
-    return LafziScoring.longestHighlightLookforward(realPositions, HIGHLIGHT_LOOK_AHEAD)
+    if (realCount == 0) return emptyList()
+    return LafziScoring.longestHighlightLookforwardInPlace(
+      realPositions,
+      realCount,
+      HIGHLIGHT_LOOK_AHEAD
+    )
   }
 
   // endregion
@@ -222,9 +295,12 @@ class LafziSearchEngine(private val database: SQLiteDatabase) {
       }
     }
 
+    if (matches.isEmpty()) return emptyList()
+
     matches.sortWith(compareByDescending<ArabicMatch> { it.score }.thenBy { it.ayahId })
+    val ayahMap = loadAyahs(matches.map { it.ayahId })
     return matches.mapNotNull { match ->
-      val ayah = loadAyah(match.ayahId, isVocal = true) ?: return@mapNotNull null
+      val ayah = ayahMap[match.ayahId] ?: return@mapNotNull null
       AyahSearchResult(
         ayahId = ayah.id,
         sura = ayah.sura,
@@ -296,38 +372,55 @@ class LafziSearchEngine(private val database: SQLiteDatabase) {
 
   // endregion
 
-  private fun loadAyah(ayahId: Int, isVocal: Boolean): AyahRecord? {
-    val mappingColumn = if (isVocal) VOCAL_MAPPING_COLUMN else NON_VOCAL_MAPPING_COLUMN
-    database.rawQuery(
-      "SELECT $COL_ID, $COL_SURA, $COL_AYAH, $COL_ARABIC, $COL_MUQATHAAT, $mappingColumn " +
-        "FROM $AYAH_TABLE WHERE $COL_ID = ? LIMIT 1",
-      arrayOf(ayahId.toString())
-    ).use { cursor ->
-      if (!cursor.moveToFirst()) {
-        return null
-      }
-      val id = cursor.getInt(0)
-      val sura = cursor.getInt(1)
-      val ayah = cursor.getInt(2)
-      val arabic = cursor.getString(3).orEmpty()
-      val muqathaat = cursor.getString(4)
-      val mappingPositions = cursor.getString(5).toPositionList()
-      return AyahRecord(
-        id = id,
-        sura = sura,
-        ayah = ayah,
-        text = arabic,
-        muqathaat = muqathaat,
-        mappingPositions = mappingPositions
-      )
-    }
-  }
+  private fun loadAyahs(ids: List<Int>): Map<Int, AyahRecord> {
+    if (ids.isEmpty()) return emptyMap()
+    val result = HashMap<Int, AyahRecord>(ids.size * 2)
+    val missing = ArrayList<Int>()
+    val seenMissing = HashSet<Int>()
 
-  private fun String?.toPositionList(): List<Int> {
-    if (this.isNullOrEmpty()) {
-      return emptyList()
+    for (id in ids) {
+      val cached = ayahCache.get(id)
+      if (cached != null) {
+        result[id] = cached
+      } else if (seenMissing.add(id)) {
+        missing += id
+      }
     }
-    return split(',').mapNotNull { it.toIntOrNull() }
+
+    if (missing.isEmpty()) return result
+
+    var offset = 0
+    while (offset < missing.size) {
+      val end = min(offset + SQL_BATCH_SIZE, missing.size)
+      val idList = StringBuilder((end - offset) * 5)
+      for (i in offset until end) {
+        if (i > offset) idList.append(',')
+        idList.append(missing[i])
+      }
+      val sql =
+        "SELECT $COL_ID, $COL_SURA, $COL_AYAH, $COL_ARABIC, $COL_MUQATHAAT, " +
+          "$VOCAL_MAPPING_COLUMN, $NON_VOCAL_MAPPING_COLUMN " +
+          "FROM $AYAH_TABLE WHERE $COL_ID IN ($idList)"
+      database.rawQuery(sql, null).use { cursor ->
+        while (cursor.moveToNext()) {
+          val id = cursor.getInt(0)
+          val record = AyahRecord(
+            id = id,
+            sura = cursor.getInt(1),
+            ayah = cursor.getInt(2),
+            text = cursor.getString(3).orEmpty(),
+            muqathaat = cursor.getString(4),
+            vocalMappingRaw = cursor.getString(5),
+            nonVocalMappingRaw = cursor.getString(6)
+          )
+          ayahCache.put(id, record)
+          result[id] = record
+        }
+      }
+      offset = end
+    }
+
+    return result
   }
 
   /**
@@ -355,21 +448,23 @@ class LafziSearchEngine(private val database: SQLiteDatabase) {
     }
   }
 
-  private fun JSONArray.toIntList(): List<Int> {
-    val values = ArrayList<Int>(length())
-    for (index in 0 until length()) {
-      values += optInt(index)
+  private fun buildPlaceholders(count: Int): String {
+    val sb = StringBuilder(count * 2)
+    for (i in 0 until count) {
+      if (i > 0) sb.append(',')
+      sb.append('?')
     }
-    return values
+    return sb.toString()
   }
 
-  private data class AyahRecord(
+  private class AyahRecord(
     val id: Int,
     val sura: Int,
     val ayah: Int,
     val text: String,
     val muqathaat: String?,
-    val mappingPositions: List<Int>
+    private val vocalMappingRaw: String?,
+    private val nonVocalMappingRaw: String?
   ) {
     val displayText: String
       get() = if (muqathaat.isNullOrEmpty()) text else muqathaat
@@ -380,15 +475,32 @@ class LafziSearchEngine(private val database: SQLiteDatabase) {
      */
     val canHighlight: Boolean
       get() = displayText == text
+
+    val vocalMapping: IntArray by lazy { parsePositionIntArray(vocalMappingRaw) }
+    val nonVocalMapping: IntArray by lazy { parsePositionIntArray(nonVocalMappingRaw) }
   }
 
-  private data class MatchedDocument(
+  private class MatchedDocument(
     val ayahId: Int,
-    var matchedTrigramsCount: Int,
-    val matchedTerms: MutableMap<String, List<Int>>
+    var matchedTrigramsCount: Int
   ) {
-    var lis: List<Int> = emptyList()
+    var positionsBuffer = IntArray(8)
+    var positionsSize = 0
+    var lis: IntArray = IntArray(0)
     var score: Double = 0.0
+
+    fun appendPositions(source: IntArray, start: Int, end: Int) {
+      val count = end - start
+      if (count <= 0) return
+      val needed = positionsSize + count
+      if (needed > positionsBuffer.size) {
+        var nextCap = positionsBuffer.size * 2
+        while (nextCap < needed) nextCap *= 2
+        positionsBuffer = positionsBuffer.copyOf(nextCap)
+      }
+      System.arraycopy(source, start, positionsBuffer, positionsSize, count)
+      positionsSize = needed
+    }
   }
 
   private data class ArabicMatch(
@@ -421,6 +533,10 @@ class LafziSearchEngine(private val database: SQLiteDatabase) {
     const val LAZY_ARABIC_MIN_TERM_LENGTH = 2
     const val WORD_BOUNDARY_BONUS = 0.001
 
+    const val SQL_BATCH_SIZE = 500
+    const val POSTINGS_CACHE_SIZE = 256
+    const val AYAH_CACHE_SIZE = 512
+
     const val AYAH_TABLE = "ayat_quran"
     const val COL_ID = "_id"
     const val COL_SURA = "surah_no"
@@ -446,5 +562,34 @@ class LafziSearchEngine(private val database: SQLiteDatabase) {
       JOIN ayat_quran ON ayat_quran._id = quran_text.docid
       WHERE text_reverse MATCH ?
     """
+
+    fun parsePositionIntArray(raw: String?): IntArray {
+      if (raw.isNullOrEmpty()) return IntArray(0)
+      var count = 1
+      for (i in raw.indices) {
+        if (raw[i] == ',') count++
+      }
+      val out = IntArray(count)
+      var outIdx = 0
+      var value = 0
+      var hasDigits = false
+      for (i in raw.indices) {
+        val c = raw[i]
+        if (c in '0'..'9') {
+          value = value * 10 + (c - '0')
+          hasDigits = true
+        } else if (c == ',') {
+          if (hasDigits) {
+            out[outIdx++] = value
+            value = 0
+            hasDigits = false
+          }
+        }
+      }
+      if (hasDigits) {
+        out[outIdx++] = value
+      }
+      return if (outIdx == out.size) out else out.copyOf(outIdx)
+    }
   }
 }

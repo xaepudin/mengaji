@@ -32,6 +32,16 @@ class AyahSearchTranslationRepository @Inject constructor(
   private val translationsDBAdapter: TranslationsDBAdapter
 ) {
 
+  suspend fun hasDownloadedTranslation(): Boolean = withContext(Dispatchers.IO) {
+    try {
+      translationsDBAdapter.getTranslations().first().isNotEmpty()
+    } catch (exception: CancellationException) {
+      throw exception
+    } catch (exception: Exception) {
+      false
+    }
+  }
+
   suspend fun translationsFor(ayahIds: List<Int>): Map<Int, String> {
     if (ayahIds.isEmpty()) return emptyMap()
 

@@ -1,31 +1,137 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="768"
-    android:viewportHeight="768">
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+  <!-- Soft ambient grounding shadow -->
   <path
-      android:fillColor="#F8F2E2"
-      android:pathData="M384,300 C340,276 286,262 232,262 C210,262 194,278 194,300 L194,514 C194,536 210,552 232,552 C286,552 340,566 384,590 C428,566 482,552 536,552 C558,552 574,536 574,514 L574,300 C574,278 558,262 536,262 C482,262 428,276 384,300 Z" />
+      android:fillColor="#61021716"
+      android:pathData="M35.0,75.8 A19.0,2.9 0 1,0 73.0,75.8 A19.0,2.9 0 1,0 35.0,75.8 Z" />
+
+  <!-- Sleek Rehal back arm -->
+  <path android:pathData="M65.8,60.2 L43.4,74.5 C42.3,75.2 40.9,74.8 40.3,73.7 C39.7,72.7 40.1,71.4 41.1,70.7 L63.5,56.4 Z">
+    <aapt:attr name="android:fillColor">
+      <gradient
+          android:type="linear"
+          android:startX="40.0"
+          android:startY="56.4"
+          android:endX="65.8"
+          android:endY="74.8">
+        <item android:offset="0" android:color="#FFCF9B35" />
+        <item android:offset="1" android:color="#FF9A6A18" />
+      </gradient>
+    </aapt:attr>
+  </path>
+
+  <!-- Sleek Rehal front arm -->
+  <path android:pathData="M42.2,60.2 L64.6,74.5 C65.7,75.2 67.1,74.8 67.7,73.7 C68.3,72.7 67.9,71.4 66.9,70.7 L44.5,56.4 Z">
+    <aapt:attr name="android:fillColor">
+      <gradient
+          android:type="linear"
+          android:startX="42.2"
+          android:startY="56.4"
+          android:endX="68.0"
+          android:endY="74.8">
+        <item android:offset="0" android:color="#FFFCE49C" />
+        <item android:offset="0.5" android:color="#FFE6B84F" />
+        <item android:offset="1" android:color="#FFC48D2A" />
+      </gradient>
+    </aapt:attr>
+  </path>
+
+  <!-- Outer gilded hard cover cradling the pages -->
+  <path android:pathData="M27.2,38.4 C27.2,36.7 28.4,35.5 30.1,35.6 C38.6,36.0 47.1,38.3 54.0,42.5 C60.9,38.3 69.4,36.0 77.9,35.6 C79.6,35.5 80.8,36.7 80.8,38.4 L80.8,57.1 C80.8,58.8 79.6,60.0 77.9,60.1 C69.4,60.5 60.9,62.8 54.0,67.0 C47.1,62.8 38.6,60.5 30.1,60.1 C28.4,60.0 27.2,58.8 27.2,57.1 Z">
+    <aapt:attr name="android:fillColor">
+      <gradient
+          android:type="linear"
+          android:startX="54"
+          android:startY="35.6"
+          android:endX="54"
+          android:endY="67.0">
+        <item android:offset="0" android:color="#FFE2B44E" />
+        <item android:offset="1" android:color="#FFA9771E" />
+      </gradient>
+    </aapt:attr>
+  </path>
+
+  <!-- Stacked parchment edge thickness -->
   <path
-      android:fillColor="#EADDC2"
-      android:pathData="M232,286 C280,286 334,298 370,318 L370,558 C334,538 280,526 232,526 Z" />
+      android:fillColor="#FFD8C49B"
+      android:pathData="M29.0,37.8 C37.6,38.0 46.6,40.2 54.0,44.5 C61.4,40.2 70.4,38.0 79.0,37.8 L79.0,57.0 C70.4,57.2 61.4,59.6 54.0,64.2 C46.6,59.6 37.6,57.2 29.0,57.0 Z" />
+
+  <!-- Left open parchment page -->
+  <path android:pathData="M30.4,35.6 C38.5,35.8 47.0,38.2 54.0,42.9 L54.0,62.0 C47.0,57.4 38.5,55.0 30.4,54.8 C29.5,54.8 28.9,54.1 28.9,53.3 L28.9,37.1 C28.9,36.2 29.5,35.6 30.4,35.6 Z">
+    <aapt:attr name="android:fillColor">
+      <gradient
+          android:type="linear"
+          android:startX="28.9"
+          android:startY="40.8"
+          android:endX="54.0"
+          android:endY="58.2">
+        <item android:offset="0" android:color="#FFFFFDF6" />
+        <item android:offset="0.72" android:color="#FFF7EED9" />
+        <item android:offset="1" android:color="#FFE5D3AF" />
+      </gradient>
+    </aapt:attr>
+  </path>
+
+  <!-- Right open parchment page -->
+  <path android:pathData="M77.6,35.6 C69.5,35.8 61.0,38.2 54.0,42.9 L54.0,62.0 C61.0,57.4 69.5,55.0 77.6,54.8 C78.5,54.8 79.1,54.1 79.1,53.3 L79.1,37.1 C79.1,36.2 78.5,35.6 77.6,35.6 Z">
+    <aapt:attr name="android:fillColor">
+      <gradient
+          android:type="linear"
+          android:startX="54.0"
+          android:startY="39.5"
+          android:endX="79.1"
+          android:endY="58.2">
+        <item android:offset="0" android:color="#FFDECBA2" />
+        <item android:offset="0.28" android:color="#FFF3E7CD" />
+        <item android:offset="1" android:color="#FFFBF4E4" />
+      </gradient>
+    </aapt:attr>
+  </path>
+
+  <!-- Delicate spine crease -->
   <path
-      android:fillColor="#EADDC2"
-      android:pathData="M536,286 C488,286 434,298 398,318 L398,558 C434,538 488,526 536,526 Z" />
-  <path
-      android:pathData="M384,300 L384,590"
-      android:strokeColor="#C9A24A"
+      android:pathData="M54.0,42.9 L54.0,62.0"
+      android:strokeColor="#94B69458"
       android:strokeLineCap="round"
-      android:strokeWidth="9" />
+      android:strokeWidth="0.95" />
+
+  <!-- Subtle calligraphic verse lines on left page -->
   <path
-      android:fillColor="#D4A94E"
-      android:pathData="M354,300 L354,394 L384,370 L414,394 L414,300 Z" />
+      android:pathData="M34.4,41.6 C39.4,42.0 44.4,43.2 48.6,45.0"
+      android:strokeColor="#94C7AF7E"
+      android:strokeLineCap="round"
+      android:strokeWidth="1.5" />
   <path
-      android:fillColor="#E8B84B"
-      android:fillType="evenOdd"
-      android:pathData="M384,153 a52,52 0 1,0 0,104 a52,52 0 1,0 0,-104 Z M406,145 a50,50 0 1,0 0,100 a50,50 0 1,0 0,-100 Z" />
+      android:pathData="M34.4,46.6 C39.4,47.0 44.4,48.2 48.6,50.0"
+      android:strokeColor="#94C7AF7E"
+      android:strokeLineCap="round"
+      android:strokeWidth="1.5" />
   <path
-      android:fillColor="#E8B84B"
-      android:pathData="M492,160 L500,180 L521,182 L505,196 L510,217 L492,205 L474,217 L479,196 L463,182 L484,180 Z" />
+      android:pathData="M37.1,51.6 C41.0,52.0 44.9,53.0 48.6,54.5"
+      android:strokeColor="#70C7AF7E"
+      android:strokeLineCap="round"
+      android:strokeWidth="1.5" />
+
+  <!-- Subtle calligraphic verse lines on right page -->
+  <path
+      android:pathData="M73.6,41.6 C68.6,42.0 63.6,43.2 59.4,45.0"
+      android:strokeColor="#8CBBA16E"
+      android:strokeLineCap="round"
+      android:strokeWidth="1.5" />
+  <path
+      android:pathData="M73.6,46.6 C68.6,47.0 63.6,48.2 59.4,50.0"
+      android:strokeColor="#8CBBA16E"
+      android:strokeLineCap="round"
+      android:strokeWidth="1.5" />
+  <path
+      android:pathData="M70.9,51.6 C67.0,52.0 63.1,53.0 59.4,54.5"
+      android:strokeColor="#6BBBA16E"
+      android:strokeLineCap="round"
+      android:strokeWidth="1.5" />
 </vector>

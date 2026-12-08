@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
+import com.quran.labs.androidquran.data.HafizCoverStyle
 import com.quran.labs.androidquran.data.HafizModeType
 import com.quran.labs.androidquran.ui.helpers.AyahSelectedListener
 import com.quran.labs.androidquran.ui.util.PageController
@@ -43,7 +44,8 @@ open class QuranImagePageLayout(context: Context) : QuranPageLayout(context) {
       quranSettings.isHafizModeEnabled,
       HafizModeType.fromKey(quranSettings.hafizModeType) == HafizModeType.PAGE,
       quranSettings.isHafizShowAyahNumbers,
-      quranSettings.hafizFirstWordsCount
+      quranSettings.hafizFirstWordsCount,
+      HafizCoverStyle.fromKey(quranSettings.hafizCoverStyle)
     )
   }
 

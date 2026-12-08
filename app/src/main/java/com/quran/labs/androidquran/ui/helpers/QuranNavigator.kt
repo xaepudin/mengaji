@@ -65,7 +65,8 @@ class QuranNavigator @Inject constructor(
     end: SuraAyah,
     showTranslation: Boolean? = null
   ): Intent = intentFor(start, showTranslation).apply {
-    if (start.sura == end.sura && end.ayah > start.ayah) {
+    if (end > start) {
+      putExtra(PagerActivity.EXTRA_HIGHLIGHT_END_SURA, end.sura)
       putExtra(PagerActivity.EXTRA_HIGHLIGHT_END_AYAH, end.ayah)
     }
   }

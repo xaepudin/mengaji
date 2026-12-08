@@ -28,6 +28,7 @@ import com.quran.labs.androidquran.common.audio.repository.AudioStatusRepository
 import com.quran.labs.androidquran.data.HafizModeType
 import com.quran.labs.androidquran.data.HafizPageAction
 import com.quran.labs.androidquran.data.HafizRevealStyle
+import com.quran.labs.androidquran.view.HafizPageProgress
 import com.quran.labs.androidquran.data.QuranDisplayData
 import com.quran.labs.androidquran.data.SuraAyahIterator
 import com.quran.labs.androidquran.presenter.Presenter
@@ -87,7 +88,7 @@ class AyahTrackerPresenter @Inject constructor(
 
   private var items: Array<AyahTrackerItem> = emptyArray()
   private var pendingHighlightInfo: HighlightInfo? = null
-  private var lastHighlightedAyah: SuraAyah? = null
+  private var lastHighlightedSelection: AyahSelection = AyahSelection.None
   private var lastHighlightedAudioAyah: SuraAyah? = null
 
   private val isRecitationEnabled = recitationPresenter.isRecitationEnabled()
@@ -151,13 +152,9 @@ class AyahTrackerPresenter @Inject constructor(
   }
 
   private fun onAyahSelectionChanged(ayahSelection: AyahSelection) {
-    val startSuraAyah = ayahSelection.startSuraAyah()
-
-    // optimization - if the current ayah is still highlighted, don't issue a request
-    // to unhighlight.
-    if (startSuraAyah != lastHighlightedAyah) {
+    if (ayahSelection != lastHighlightedSelection) {
       unHighlightAyahs(HighlightTypes.SELECTION)
-      lastHighlightedAyah = startSuraAyah
+      lastHighlightedSelection = ayahSelection
     }
 
     when (ayahSelection) {
@@ -363,11 +360,19 @@ class AyahTrackerPresenter @Inject constructor(
     val item = items.firstOrNull {
       it.page == page && it.isPointOnPage(page, event.x, event.y)
     } ?: return false
-    val ayah = item.getAyahForPosition(page, event.x, event.y) ?: return false
     val style = HafizRevealStyle.fromKey(
       quranSettings.hafizShortPressStyle,
       HafizRevealStyle.REVEAL
     )
+    val ayah = item.getAyahForPosition(page, event.x, event.y)
+    if (ayah == null) {
+      // In per-page mode, tapping blank space between lines on the mushaf page still reveals the
+      // next ayah/word rather than unexpectedly toggling the toolbar chrome.
+      if (isHafizPerPage()) {
+        return item.revealHafizAyahOnTap(page, 0, 0, style)
+      }
+      return false
+    }
     return item.revealHafizAyahOnTap(page, ayah.sura, ayah.ayah, style)
   }
 
@@ -385,6 +390,17 @@ class AyahTrackerPresenter @Inject constructor(
 
   override fun applyHafizPageAction(page: Int, action: HafizPageAction) {
     items.firstOrNull { it.page == page }?.applyHafizPageAction(action)
+  }
+
+  override fun getHafizProgress(page: Int): HafizPageProgress? {
+    return items.firstOrNull { it.page == page }?.getHafizProgress()
+  }
+
+  override fun setOnHafizProgressChangedListener(
+    page: Int,
+    listener: ((HafizPageProgress) -> Unit)?
+  ) {
+    items.firstOrNull { it.page == page }?.setOnHafizProgressChangedListener(listener)
   }
 
   private fun handleHafizSwipe(page: Int, eventType: EventType) {
