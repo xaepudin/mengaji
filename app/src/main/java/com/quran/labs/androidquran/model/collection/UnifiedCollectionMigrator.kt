@@ -24,7 +24,7 @@ import timber.log.Timber
 
 /**
  * One-time idempotent migration that imports any legacy upstream Tags and Highlights into
- * Mengaji's unified [AyahCollectionDao] so no existing user data is lost when simplifying the
+ * Muroja's unified [AyahCollectionDao] so no existing user data is lost when simplifying the
  * Saved tab.
  */
 @SingleIn(AppScope::class)

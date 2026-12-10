@@ -8,8 +8,10 @@ import com.quran.data.dao.BookmarksDao
 import com.quran.data.dao.ReadingBookmarksDao
 import com.quran.data.dao.RecentPagesDao
 import com.quran.data.model.SuraAyah
+import com.quran.data.model.bookmark.BackupAyahNote
 import com.quran.data.model.bookmark.BackupCollection
 import com.quran.data.model.bookmark.BackupCollectionEntry
+import com.quran.data.model.bookmark.BackupHifzEntry
 import com.quran.data.model.bookmark.BackupHifzPage
 import com.quran.data.model.bookmark.BackupReadingBookmark
 import com.quran.data.model.bookmark.BookmarkData
@@ -19,9 +21,14 @@ import com.quran.mobile.bookmark.importdata.BookmarkBackupImportNormalizer
 import com.quran.mobile.bookmark.importdata.MobileSyncImporter
 import com.quran.mobile.bookmark.model.ReadingBookmarkPageMapper
 import com.quran.mobile.collection.AyahCollectionDao
+import com.quran.mobile.collection.AyahNoteDao
+import com.quran.mobile.collection.HifzEntryDao
 import com.quran.mobile.collection.HifzProgressDao
 import com.quran.mobile.collection.model.AyahCollection
+import com.quran.mobile.collection.model.AyahNote
+import com.quran.mobile.collection.model.HifzEntry
 import com.quran.mobile.collection.model.HifzPageStatus
+import com.quran.mobile.collection.model.HifzTargetType
 import com.quran.mobile.collection.model.MemorizedPage
 import com.quran.mobile.di.qualifier.ApplicationContext
 import dev.zacsweers.metro.Inject
@@ -45,7 +52,9 @@ class BookmarkImportExportModel @Inject internal constructor(
   private val backupImportNormalizer: BookmarkBackupImportNormalizer,
   private val mobileSyncImporter: MobileSyncImporter,
   private val collectionDao: AyahCollectionDao,
-  private val hifzProgressDao: HifzProgressDao
+  private val hifzProgressDao: HifzProgressDao,
+  private val hifzEntryDao: HifzEntryDao,
+  private val ayahNoteDao: AyahNoteDao
 ) {
   fun readBookmarks(source: BufferedSource): Single<BookmarkData> {
     return Single.defer {
@@ -156,6 +165,37 @@ class BookmarkImportExportModel @Inject internal constructor(
               lastReviewedAt = page.lastReviewedAt,
               nextReviewAt = page.nextReviewAt
             )
+          },
+          hifzEntries = hifzEntryDao.entries().map { entry ->
+            BackupHifzEntry(
+              title = entry.title,
+              targetType = entry.targetType.name,
+              startSura = entry.start.sura,
+              startAyah = entry.start.ayah,
+              endSura = entry.end.sura,
+              endAyah = entry.end.ayah,
+              startPage = entry.startPage,
+              endPage = entry.endPage,
+              status = entry.status.name,
+              strength = entry.strength,
+              reviewCount = entry.reviewCount,
+              lastReviewedAt = entry.lastReviewedAt,
+              nextReviewAt = entry.nextReviewAt,
+              createdAt = entry.createdAt,
+              note = entry.note
+            )
+          },
+          ayahNotes = ayahNoteDao.notes().map { note ->
+            BackupAyahNote(
+              startSura = note.startSura,
+              startAyah = note.startAyah,
+              endSura = note.endSura,
+              endAyah = note.endAyah,
+              title = note.title,
+              body = note.body,
+              createdAt = note.createdAt,
+              updatedAt = note.updatedAt
+            )
           }
         )
       }
@@ -178,6 +218,49 @@ class BookmarkImportExportModel @Inject internal constructor(
     }
     importCollections(data.collections)
     importMemorizedPages(data.memorizedPages)
+    importHifzEntries(data.hifzEntries)
+    importAyahNotes(data.ayahNotes)
+  }
+
+  private suspend fun importAyahNotes(notes: List<BackupAyahNote>) {
+    if (notes.isEmpty()) return
+    val models = notes.map { item ->
+      AyahNote(
+        id = 0L,
+        startSura = item.startSura,
+        startAyah = item.startAyah,
+        endSura = item.endSura,
+        endAyah = item.endAyah,
+        title = item.title,
+        body = item.body,
+        createdAt = item.createdAt,
+        updatedAt = item.updatedAt
+      )
+    }
+    ayahNoteDao.importNotes(models)
+  }
+
+  private suspend fun importHifzEntries(entries: List<BackupHifzEntry>) {
+    if (entries.isEmpty()) return
+    val models = entries.map { item ->
+      HifzEntry(
+        id = 0L,
+        title = item.title,
+        targetType = HifzTargetType.fromKey(item.targetType),
+        start = SuraAyah(item.startSura, item.startAyah),
+        end = SuraAyah(item.endSura, item.endAyah),
+        startPage = item.startPage,
+        endPage = item.endPage,
+        status = HifzPageStatus.fromKey(item.status),
+        strength = item.strength,
+        reviewCount = item.reviewCount,
+        lastReviewedAt = item.lastReviewedAt,
+        nextReviewAt = item.nextReviewAt,
+        createdAt = item.createdAt,
+        note = item.note
+      )
+    }
+    hifzEntryDao.importEntries(models)
   }
 
   private suspend fun importMemorizedPages(pages: List<BackupHifzPage>) {

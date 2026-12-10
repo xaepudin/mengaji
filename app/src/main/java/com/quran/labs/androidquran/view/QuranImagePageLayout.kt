@@ -55,7 +55,7 @@ open class QuranImagePageLayout(context: Context) : QuranPageLayout(context) {
       HafizModeType.fromKey(quranSettings.hafizModeType) == HafizModeType.PAGE,
       quranSettings.isHafizShowAyahNumbers,
       quranSettings.hafizFirstWordsCount,
-      HafizCoverStyle.BLANK
+      HafizCoverStyle.fromKey(quranSettings.hafizCoverStyle)
     )
   }
 
@@ -64,8 +64,10 @@ open class QuranImagePageLayout(context: Context) : QuranPageLayout(context) {
     val gestureDetector = GestureDetector(context, PageGestureDetector())
     val gestureListener = OnTouchListener { _, event ->
       when (event.actionMasked) {
-        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
           imageView.stopHafizContinuousReveal()
+          imageView.stopHafizPeek()
+        }
       }
       handleLongPressDrag(event)
       gestureDetector.onTouchEvent(event)

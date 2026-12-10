@@ -165,6 +165,66 @@ internal fun AyahMenuCollectionsRow(
   }
 }
 
+@Composable
+internal fun AyahMenuHifzRow(
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier
+) {
+  AyahMenuRow(
+    icon = QuranIcons.MenuBook,
+    label = stringResource(R.string.ayahmenu_add_to_hifz),
+    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+    onClick = onClick,
+    modifier = modifier
+  ) {
+    Icon(
+      imageVector = QuranIcons.ChevronRight,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+  }
+}
+
+@Composable
+internal fun AyahMenuNoteRow(
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier
+) {
+  AyahMenuRow(
+    icon = QuranIcons.Notes,
+    label = stringResource(R.string.ayahmenu_note),
+    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+    onClick = onClick,
+    modifier = modifier
+  ) {
+    Icon(
+      imageVector = QuranIcons.ChevronRight,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+  }
+}
+
+@Composable
+internal fun AyahMenuMutashabihatRow(
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier
+) {
+  AyahMenuRow(
+    icon = QuranIcons.Search,
+    label = stringResource(R.string.ayahmenu_similar_verses),
+    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+    onClick = onClick,
+    modifier = modifier
+  ) {
+    Icon(
+      imageVector = QuranIcons.ChevronRight,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+  }
+}
+
 private fun collectionIconColor(color: HighlightColor, isDark: Boolean): Color {
   return when (color) {
     HighlightColor.YELLOW -> if (isDark) Color(0xFFFDEC63) else Color(0xFFC79200)

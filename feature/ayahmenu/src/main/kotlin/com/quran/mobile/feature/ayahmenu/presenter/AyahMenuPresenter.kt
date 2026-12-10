@@ -157,6 +157,15 @@ class AyahMenuPresenter(
       AyahMenuEvent.ShowCollections -> {
         onAction(AyahMenuAction.ShowCollections(start))
       }
+      AyahMenuEvent.AddToHifz -> {
+        onAction(AyahMenuAction.AddToHifz(start, end))
+      }
+      AyahMenuEvent.ShowNote -> {
+        onAction(AyahMenuAction.ShowNote(start, end))
+      }
+      AyahMenuEvent.ShowMutashabihat -> {
+        onAction(AyahMenuAction.ShowMutashabihat(start))
+      }
       is AyahMenuEvent.SetHighlight -> writeHighlights {
         ayatBetween(start, end).forEach { highlightsDao.setHighlight(it, event.color) }
       }

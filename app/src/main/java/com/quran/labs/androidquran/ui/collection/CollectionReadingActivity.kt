@@ -20,6 +20,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
@@ -97,19 +98,13 @@ class CollectionReadingActivity : AppCompatActivity(),
 
   private val quranNavigator by lazy { quranNavigatorFactory.create(this) }
 
+  private lateinit var sheetHost: ViewGroup
   private lateinit var readingList: RecyclerView
   private lateinit var layoutManager: LinearLayoutManager
   private lateinit var adapter: AyahSearchAdapter
   private lateinit var progress: ProgressBar
   private lateinit var emptyView: View
   private lateinit var collectionNoteView: TextView
-  private lateinit var chipPlay: TextView
-  private lateinit var chipHifz: TextView
-  private lateinit var chipMode: TextView
-  private lateinit var chipTranslation: TextView
-  private lateinit var chipTextSmaller: TextView
-  private lateinit var chipTextLarger: TextView
-  private lateinit var chipJumpEntry: TextView
 
   private lateinit var hifzBar: View
   private lateinit var hifzProgressText: TextView
@@ -132,6 +127,7 @@ class CollectionReadingActivity : AppCompatActivity(),
   private var bottomInsetPx = 0
 
   private var collectionId: Long = -1
+  private var currentSort: CollectionEntrySort = CollectionEntrySort.MANUAL
   private var showTranslation = true
   private var continuousAyahs = false
   private var hifzMode = false
@@ -165,6 +161,7 @@ class CollectionReadingActivity : AppCompatActivity(),
       return
     }
 
+    currentSort = CollectionEntrySort.fromKey(quranSettings.getCollectionSortOrder(collectionId))
     showTranslation = quranSettings.isCollectionReadingShowTranslation()
     continuousAyahs = quranSettings.isCollectionReadingContinuous()
     textSizeSp = quranSettings.collectionReadingTextSize.coerceIn(MIN_TEXT_SIZE_SP, MAX_TEXT_SIZE_SP)
@@ -173,17 +170,11 @@ class CollectionReadingActivity : AppCompatActivity(),
     setSupportActionBar(toolbar)
     supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
+    sheetHost = findViewById(R.id.reading_sheet_host)
     readingList = findViewById(R.id.reading_list)
     progress = findViewById(R.id.reading_progress)
     emptyView = findViewById(R.id.reading_empty)
     collectionNoteView = findViewById(R.id.reading_collection_note)
-    chipPlay = findViewById(R.id.chip_reading_play)
-    chipHifz = findViewById(R.id.chip_reading_hifz)
-    chipMode = findViewById(R.id.chip_reading_mode)
-    chipTranslation = findViewById(R.id.chip_reading_translation)
-    chipTextSmaller = findViewById(R.id.chip_text_smaller)
-    chipTextLarger = findViewById(R.id.chip_text_larger)
-    chipJumpEntry = findViewById(R.id.chip_jump_entry)
 
     hifzBar = findViewById(R.id.reading_hifz_bar)
     hifzProgressText = findViewById(R.id.hifz_progress_text)
@@ -221,7 +212,6 @@ class CollectionReadingActivity : AppCompatActivity(),
     readingList.layoutManager = layoutManager
     readingList.adapter = adapter
 
-    setupControlsBar()
     setupHifzBar()
     setupAudioBar()
 
@@ -274,21 +264,50 @@ class CollectionReadingActivity : AppCompatActivity(),
   }
 
   override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-    menu.findItem(R.id.action_toggle_hifz)?.title = getString(R.string.collection_reading_hifz)
-    menu.findItem(R.id.action_toggle_translation)?.title = getString(
-      if (showTranslation) {
-        R.string.collection_reading_hide_translation
+    val activeTint = ContextCompat.getColor(this, R.color.accent_navy_gold)
+    val defaultTint = ContextCompat.getColor(this, R.color.toolbar_icon_tint)
+
+    menu.findItem(R.id.action_play_collection)?.let { item ->
+      item.isVisible = orderedEntries.isNotEmpty()
+      val iconRes = if (isAudioSessionActive && lastPlaybackStatus == PlaybackStatus.PLAYING) {
+        R.drawable.ic_pause_24
       } else {
-        R.string.collection_reading_show_translation
+        R.drawable.ic_play_arrow_24
       }
-    )
-    menu.findItem(R.id.action_toggle_continuous)?.title = getString(
-      if (continuousAyahs) {
-        R.string.collection_reading_show_cards
-      } else {
-        R.string.collection_reading_show_continuous
+      val drawable = ContextCompat.getDrawable(this, iconRes)?.mutate()
+      if (drawable != null) {
+        DrawableCompat.setTint(drawable, if (isAudioSessionActive) activeTint else defaultTint)
+        item.icon = drawable
       }
-    )
+    }
+
+    menu.findItem(R.id.action_toggle_hifz)?.let { item ->
+      item.isVisible = orderedEntries.isNotEmpty()
+      val iconRes = if (hifzMode) R.drawable.ic_hafiz_mode_on else R.drawable.ic_hafiz_mode
+      val drawable = ContextCompat.getDrawable(this, iconRes)?.mutate()
+      if (drawable != null) {
+        DrawableCompat.setTint(drawable, if (hifzMode) activeTint else defaultTint)
+        item.icon = drawable
+      }
+    }
+
+    menu.findItem(R.id.action_jump_entry)?.let { item ->
+      item.isVisible = orderedGroups.size >= 2
+      val drawable = item.icon?.mutate()
+      if (drawable != null) {
+        DrawableCompat.setTint(drawable, defaultTint)
+        item.icon = drawable
+      }
+    }
+
+    menu.findItem(R.id.action_reading_options)?.let { item ->
+      val drawable = item.icon?.mutate()
+      if (drawable != null) {
+        DrawableCompat.setTint(drawable, defaultTint)
+        item.icon = drawable
+      }
+    }
+
     return super.onPrepareOptionsMenu(menu)
   }
 
@@ -299,51 +318,53 @@ class CollectionReadingActivity : AppCompatActivity(),
         return true
       }
 
+      R.id.action_play_collection -> {
+        if (orderedEntries.isNotEmpty()) {
+          if (isAudioSessionActive) {
+            togglePlayPause()
+          } else {
+            playEntryAt(0)
+          }
+        }
+        return true
+      }
+
       R.id.action_toggle_hifz -> {
         toggleHifzMode()
         return true
       }
 
-      R.id.action_toggle_translation -> {
-        toggleTranslation()
+      R.id.action_jump_entry -> {
+        showJumpToEntrySheet()
         return true
       }
 
-      R.id.action_toggle_continuous -> {
-        toggleContinuousMode()
+      R.id.action_reading_options -> {
+        showReadingOptionsSheet()
         return true
       }
     }
     return super.onOptionsItemSelected(item)
   }
 
-  private fun setupControlsBar() {
-    chipPlay.setOnClickListener {
-      if (orderedEntries.isEmpty()) return@setOnClickListener
-      if (isAudioSessionActive) {
-        togglePlayPause()
-      } else {
-        playEntryAt(0)
-      }
-    }
-    chipHifz.setOnClickListener { toggleHifzMode() }
-    chipMode.setOnClickListener { toggleContinuousMode() }
-    chipTranslation.setOnClickListener { toggleTranslation() }
-    chipTextSmaller.setOnClickListener { adjustTextSize(-2) }
-    chipTextLarger.setOnClickListener { adjustTextSize(2) }
-    chipJumpEntry.setOnClickListener { showJumpToEntryDialog() }
-    updateControlsBarState()
-  }
-
   private fun setupHifzBar() {
     chipHifzFirstWord.setOnClickListener {
       hifzFirstWord = !hifzFirstWord
       adapter.hifzShowFirstWord = hifzFirstWord
-      styleChip(chipHifzFirstWord, hifzFirstWord)
+      updateHifzFirstWordStyle()
     }
     chipHifzRevealAll.setOnClickListener { adapter.revealAllHifz() }
     chipHifzHideAll.setOnClickListener { adapter.hideAllHifz() }
-    styleChip(chipHifzFirstWord, hifzFirstWord)
+    updateHifzFirstWordStyle()
+  }
+
+  private fun updateHifzFirstWordStyle() {
+    chipHifzFirstWord.setTextColor(
+      ContextCompat.getColor(
+        this,
+        if (hifzFirstWord) R.color.accent_navy_gold else R.color.sura_details_color
+      )
+    )
   }
 
   private fun setupAudioBar() {
@@ -385,33 +406,7 @@ class CollectionReadingActivity : AppCompatActivity(),
   }
 
   private fun updateControlsBarState() {
-    chipPlay.visibility = if (orderedEntries.isNotEmpty()) View.VISIBLE else View.GONE
-    styleChip(chipPlay, isAudioSessionActive)
-    styleChip(chipHifz, hifzMode)
-    chipMode.text = getString(
-      if (continuousAyahs) {
-        R.string.collection_reading_mode_continuous
-      } else {
-        R.string.collection_reading_mode_cards
-      }
-    )
-    styleChip(chipMode, continuousAyahs)
-    styleChip(chipTranslation, showTranslation)
-    chipTextSmaller.alpha = if (textSizeSp <= MIN_TEXT_SIZE_SP) 0.4f else 1f
-    chipTextLarger.alpha = if (textSizeSp >= MAX_TEXT_SIZE_SP) 0.4f else 1f
-    chipJumpEntry.visibility = if (orderedGroups.size >= 2) View.VISIBLE else View.GONE
-  }
-
-  private fun styleChip(chip: TextView, selected: Boolean) {
-    chip.setBackgroundResource(
-      if (selected) R.drawable.chip_selected_background else R.drawable.chip_unselected_background
-    )
-    chip.setTextColor(
-      ContextCompat.getColor(
-        this,
-        if (selected) R.color.accent_navy_gold else R.color.text_primary
-      )
-    )
+    invalidateOptionsMenu()
   }
 
   private fun toggleHifzMode() {
@@ -420,22 +415,21 @@ class CollectionReadingActivity : AppCompatActivity(),
     adapter.hifzShowFirstWord = hifzFirstWord
     hifzBar.visibility = if (hifzMode && loadedIds.isNotEmpty()) View.VISIBLE else View.GONE
     updateControlsBarState()
-    invalidateOptionsMenu()
   }
 
   private fun updateHifzProgress(revealed: Int, total: Int) {
     hifzProgressText.text = getString(R.string.collection_reading_hifz_progress, revealed, total)
   }
 
-  private fun toggleContinuousMode() {
-    continuousAyahs = !continuousAyahs
+  private fun setContinuousMode(enabled: Boolean) {
+    if (continuousAyahs == enabled) return
+    continuousAyahs = enabled
     quranSettings.setCollectionReadingContinuous(continuousAyahs)
     adapter.showContinuous = continuousAyahs
     updateControlsBarState()
-    invalidateOptionsMenu()
   }
 
-  private fun toggleTranslation() {
+  private fun toggleTranslation(onResolved: ((Boolean) -> Unit)? = null) {
     lifecycleScope.launch {
       val hasTranslation = translationRepository.hasDownloadedTranslation()
       if (!hasTranslation) {
@@ -444,13 +438,13 @@ class CollectionReadingActivity : AppCompatActivity(),
           quranSettings.setCollectionReadingShowTranslation(false)
           adapter.showTranslation = false
           updateControlsBarState()
-          invalidateOptionsMenu()
         }
         Toast.makeText(
           this@CollectionReadingActivity,
           R.string.no_translation_installed,
           Toast.LENGTH_SHORT
         ).show()
+        onResolved?.invoke(false)
         return@launch
       }
 
@@ -458,35 +452,100 @@ class CollectionReadingActivity : AppCompatActivity(),
       quranSettings.setCollectionReadingShowTranslation(showTranslation)
       adapter.showTranslation = showTranslation
       updateControlsBarState()
-      invalidateOptionsMenu()
+      onResolved?.invoke(showTranslation)
       if (showTranslation && !translationsLoaded && loadedIds.isNotEmpty()) {
         lazyLoadTranslations()
       }
     }
   }
 
-  private fun adjustTextSize(deltaSp: Int) {
-    val next = (textSizeSp + deltaSp).coerceIn(MIN_TEXT_SIZE_SP, MAX_TEXT_SIZE_SP)
-    if (next == textSizeSp) return
-    textSizeSp = next
+  private fun setTextSize(nextSp: Int) {
+    val clamped = nextSp.coerceIn(MIN_TEXT_SIZE_SP, MAX_TEXT_SIZE_SP)
+    if (clamped == textSizeSp) return
+    textSizeSp = clamped
     quranSettings.setCollectionReadingTextSize(textSizeSp)
     adapter.arabicTextSizeSp = textSizeSp.toFloat()
-    updateControlsBarState()
   }
 
-  private fun showJumpToEntryDialog() {
-    if (orderedGroups.size < 2) return
-    val labels = orderedGroups.mapIndexed { index, group ->
-      val prefix = "${index + 1}. ${group.name}"
-      if (group.name == group.range) prefix else "$prefix\n${group.range}"
+  private fun selectSort(sort: CollectionEntrySort) {
+    if (sort == currentSort) return
+    currentSort = sort
+    quranSettings.setCollectionSortOrder(collectionId, sort.name)
+    if (isAudioSessionActive) {
+      stopPlayback()
     }
-    AlertDialog.Builder(this)
-      .setTitle(R.string.collection_reading_jump_entry)
-      .setItems(labels.toTypedArray()) { _, which ->
+    loadCollection()
+  }
+
+  private fun showReadingOptionsSheet() {
+    CollectionReadingOptionsSheetWrapper.show(
+      context = this,
+      hostContainer = sheetHost,
+      initialContinuous = continuousAyahs,
+      initialShowTranslation = showTranslation,
+      initialTextSizeSp = textSizeSp,
+      minTextSizeSp = MIN_TEXT_SIZE_SP,
+      maxTextSizeSp = MAX_TEXT_SIZE_SP,
+      initialSort = currentSort,
+      showSortOptions = orderedEntries.size >= 2,
+      onSetContinuous = ::setContinuousMode,
+      onToggleTranslation = { onResolved -> toggleTranslation(onResolved) },
+      onSetTextSizeSp = ::setTextSize,
+      onSelectSort = ::selectSort
+    )
+  }
+
+  private fun resolveCurrentEntryIndex(): Int {
+    if (isAudioSessionActive && playingEntryIndex in orderedGroups.indices) {
+      return playingEntryIndex
+    }
+    val firstVisible = layoutManager.findFirstVisibleItemPosition()
+    if (firstVisible == RecyclerView.NO_POSITION) return -1
+    var active = 0
+    for (i in orderedGroups.indices) {
+      val groupPos = adapter.positionForGroup(i)
+      if (groupPos <= firstVisible) {
+        active = i
+      } else {
+        break
+      }
+    }
+    return active
+  }
+
+  private fun showJumpToEntrySheet() {
+    if (orderedGroups.size < 2) return
+    val items = orderedGroups.mapIndexed { index, group ->
+      val entry = orderedEntries.getOrNull(index)
+      val ayahCount = if (entry != null) {
+        CollectionDialogs.countAyahsInRange(
+          quranInfo,
+          entry.startSura,
+          entry.startAyah,
+          entry.endSura,
+          entry.endAyah
+        )
+      } else {
+        1
+      }
+      JumpEntryItem(
+        index = index,
+        name = group.name,
+        range = group.range,
+        ayahCount = ayahCount,
+        note = group.note
+      )
+    }
+    CollectionJumpToEntrySheetWrapper.show(
+      context = this,
+      hostContainer = sheetHost,
+      entries = items,
+      currentEntryIndex = resolveCurrentEntryIndex(),
+      onSelectEntry = { which ->
         val position = adapter.positionForGroup(which)
         layoutManager.scrollToPositionWithOffset(position, 0)
       }
-      .show()
+    )
   }
 
   private fun observeAudioStatus() {
@@ -512,6 +571,7 @@ class CollectionReadingActivity : AppCompatActivity(),
                 }
               }
               updateAudioBarState(currentAyah = currentAyah, qariName = status.audioRequest.qari.name)
+              invalidateOptionsMenu()
             }
 
             AudioStatus.Stopped -> {
@@ -760,7 +820,7 @@ class CollectionReadingActivity : AppCompatActivity(),
         withContext(Dispatchers.IO) {
           val collection = collectionDao.collection(collectionId)
             ?: return@withContext null
-          val entries = collectionDao.entries(collectionId)
+          val entries = sortCollectionEntries(collectionDao.entries(collectionId), currentSort)
           val ayahEntries = collectAyahIds(entries)
           val ids = ayahEntries.keys.toList()
           if (ids.isEmpty()) {

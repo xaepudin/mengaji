@@ -1,0 +1,17 @@
+CREATE TABLE IF NOT EXISTS ayah_notes (
+  _id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  start_sura INTEGER NOT NULL,
+  start_ayah INTEGER NOT NULL,
+  end_sura INTEGER NOT NULL,
+  end_ayah INTEGER NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS ayah_notes_range
+  ON ayah_notes(start_sura, start_ayah, end_sura, end_ayah);
+
+CREATE INDEX IF NOT EXISTS ayah_notes_updated
+  ON ayah_notes(updated_at DESC);

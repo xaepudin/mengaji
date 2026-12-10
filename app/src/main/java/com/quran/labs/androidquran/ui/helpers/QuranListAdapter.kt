@@ -66,6 +66,12 @@ class QuranListAdapter(
       VIEW_TYPE_COMPACT_TAG ->
         CompactTagHolder(inflater.inflate(R.layout.item_tag_row, parent, false))
 
+      VIEW_TYPE_TADABBUR_NOTES ->
+        TadabburNotesHolder(inflater.inflate(R.layout.item_tadabbur_notes_row, parent, false))
+
+      VIEW_TYPE_STARTER_PACK_CARD ->
+        StarterPackHolder(inflater.inflate(R.layout.item_starter_pack_card, parent, false))
+
       else -> ViewHolder(inflater.inflate(R.layout.index_sura_row, parent, false))
     }
   }
@@ -79,6 +85,8 @@ class QuranListAdapter(
       VIEW_TYPE_COLLECTIONS_HEADER -> bindCollectionsHeader(holder as CollectionsHeaderHolder, position)
       VIEW_TYPE_COLLECTION -> bindCollection(holder as CollectionHolder, position)
       VIEW_TYPE_COMPACT_TAG -> bindCompactTag(holder as CompactTagHolder, position)
+      VIEW_TYPE_TADABBUR_NOTES -> bindTadabburNotes(holder as TadabburNotesHolder, position)
+      VIEW_TYPE_STARTER_PACK_CARD -> bindStarterPack(holder as StarterPackHolder)
       else -> bindRow(holder as HeaderHolder, position)
     }
   }
@@ -90,6 +98,8 @@ class QuranListAdapter(
   override fun getItemViewType(position: Int): Int {
     val element = elements[position]
     return when {
+      element.isStarterPackCard -> VIEW_TYPE_STARTER_PACK_CARD
+      element.isTadabburNotes -> VIEW_TYPE_TADABBUR_NOTES
       element.isCollectionsHeader -> VIEW_TYPE_COLLECTIONS_HEADER
       element.isCollection -> VIEW_TYPE_COLLECTION
       element.isBookmarkHeader && !element.isCollapsible -> VIEW_TYPE_COMPACT_TAG
@@ -244,10 +254,57 @@ class QuranListAdapter(
     }
   }
 
+  private fun bindTadabburNotes(holder: TadabburNotesHolder, position: Int) {
+    val item = elements[position]
+    holder.title.text = item.text ?: context.getString(R.string.ayah_notes_title)
+    val count = item.itemCount ?: 0
+    holder.subtitle.text = if (count > 0) {
+      context.resources.getQuantityString(R.plurals.ayah_notes_count, count, count)
+    } else {
+      context.getString(R.string.ayah_notes_banner_empty)
+    }
+    holder.itemView.setOnClickListener(this)
+    holder.itemView.setOnLongClickListener(null)
+    holder.itemView.isLongClickable = false
+  }
+
+  private fun bindStarterPack(holder: StarterPackHolder) {
+    holder.importDuasButton.setOnClickListener { touchListener?.onImportStarterDuas() }
+    holder.importHifzButton.setOnClickListener { touchListener?.onImportStarterHifz() }
+    holder.itemView.setOnClickListener(null)
+    holder.itemView.setOnLongClickListener(null)
+    holder.itemView.isLongClickable = false
+  }
+
   private fun bindHeader(holder: HeaderHolder, pos: Int) {
     val item = elements[pos]
     holder.title.text = item.text
     val trailingNumber = item.itemCount ?: item.page
+    val isClickableJuzHeader = item.isHeader && item.page > 0 && item.itemCount == null
+    if (holder.headerChevron != null) {
+      if (isClickableJuzHeader) {
+        holder.view.setBackgroundResource(R.drawable.juz_header_background)
+        holder.title.setTextColor(ContextCompat.getColor(context, R.color.accent_navy_gold))
+        holder.title.isAllCaps = false
+        holder.headerChevron.visibility = View.VISIBLE
+        holder.pageNumber.visibility = View.VISIBLE
+        holder.pageNumber.text = QuranUtils.getLocalizedNumber(item.page)
+      } else {
+        holder.view.background = null
+        holder.title.setTextColor(ContextCompat.getColor(context, R.color.sura_details_color))
+        holder.title.isAllCaps = true
+        holder.headerChevron.visibility = View.GONE
+        if (trailingNumber == 0) {
+          holder.pageNumber.visibility = View.GONE
+        } else {
+          holder.pageNumber.visibility = View.VISIBLE
+          holder.pageNumber.text = QuranUtils.getLocalizedNumber(trailingNumber)
+        }
+      }
+      holder.setChecked(isItemChecked(pos))
+      holder.setEnabled(isClickableJuzHeader && isEnabled(pos))
+      return
+    }
     if (trailingNumber == 0) {
       holder.pageNumber.visibility = View.GONE
     } else {
@@ -260,13 +317,20 @@ class QuranListAdapter(
 
   private fun bindCollectionsHeader(holder: CollectionsHeaderHolder, pos: Int) {
     val element = elements[pos]
-    holder.expand.setImageResource(
-      if (element.isCollapsed) R.drawable.ic_expand_more_24 else R.drawable.ic_expand_less_24
-    )
-    holder.expand.contentDescription = context.getString(
-      if (element.isCollapsed) R.string.expand_collection else R.string.collapse_collection
-    )
-    holder.itemView.setOnClickListener { touchListener?.onClick(element, pos) }
+    if (element.isCollapsible) {
+      holder.expand.visibility = View.VISIBLE
+      holder.expand.setImageResource(
+        if (element.isCollapsed) R.drawable.ic_expand_more_24 else R.drawable.ic_expand_less_24
+      )
+      holder.expand.contentDescription = context.getString(
+        if (element.isCollapsed) R.string.expand_collection else R.string.collapse_collection
+      )
+      holder.itemView.setOnClickListener { touchListener?.onClick(element, pos) }
+    } else {
+      holder.expand.visibility = View.GONE
+      holder.itemView.setOnClickListener(null)
+      holder.itemView.isClickable = false
+    }
     holder.add.setOnClickListener { touchListener?.onCreateCollection() }
   }
 
@@ -343,12 +407,13 @@ class QuranListAdapter(
         if (item.isCollapsed) R.string.expand_collection else R.string.collapse_collection
       )
     } else {
-      holder.expandIcon.visibility = View.INVISIBLE
+      holder.expandIcon.visibility = View.GONE
     }
 
-    holder.openIcon.visibility = if (item.tagId == null) View.INVISIBLE else View.VISIBLE
+    holder.openIcon.visibility = if (item.tagId == null) View.GONE else View.VISIBLE
     holder.setChecked(isItemChecked(pos))
-    holder.setEnabled(isEnabled(pos))
+    val clickableHeader = item.isCollapsible || item.tagId != null
+    holder.setEnabled(clickableHeader && isEnabled(pos))
   }
 
   private fun bindHighlightColor(holder: HighlightColorHolder, pos: Int) {
@@ -395,6 +460,7 @@ class QuranListAdapter(
     val view: View = itemView
     val title: TextView = itemView.findViewById(R.id.title)
     val pageNumber: TextView = itemView.findViewById(R.id.pageNumber)
+    val headerChevron: ImageView? = itemView.findViewById(R.id.header_chevron)
 
     fun setEnabled(enabled: Boolean) {
       view.isEnabled = true
@@ -449,6 +515,16 @@ class QuranListAdapter(
     val count: TextView = itemView.findViewById(R.id.tag_count)
   }
 
+  private inner class TadabburNotesHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+    val title: TextView = itemView.findViewById(R.id.tadabbur_notes_title)
+    val subtitle: TextView = itemView.findViewById(R.id.tadabbur_notes_subtitle)
+  }
+
+  private inner class StarterPackHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+    val importDuasButton: View = itemView.findViewById(R.id.starter_pack_import_duas)
+    val importHifzButton: View = itemView.findViewById(R.id.starter_pack_import_hifz)
+  }
+
   private inner class HighlightColorHolder(itemView: View) : HeaderHolder(itemView) {
     val swatch: ImageView = itemView.findViewById(R.id.rowIcon)
   }
@@ -459,6 +535,8 @@ class QuranListAdapter(
     fun onOpenClicked(row: QuranRow, position: Int) = Unit
     fun onCreateCollection() = Unit
     fun onReadCollection(collectionId: Long) = Unit
+    fun onImportStarterDuas() = Unit
+    fun onImportStarterHifz() = Unit
   }
 
   private companion object {
@@ -469,5 +547,7 @@ class QuranListAdapter(
     private const val VIEW_TYPE_COLLECTIONS_HEADER = 4
     private const val VIEW_TYPE_COLLECTION = 5
     private const val VIEW_TYPE_COMPACT_TAG = 6
+    private const val VIEW_TYPE_TADABBUR_NOTES = 7
+    private const val VIEW_TYPE_STARTER_PACK_CARD = 8
   }
 }

@@ -12,6 +12,7 @@ sealed interface HighlightType {
   data class Highlight(val color: HighlightColor) : HighlightType
   data class HifzCover(
     val showAyahNumbers: Boolean,
-    val hiddenAyahs: Set<SuraAyah> = emptySet()
+    val hiddenAyahs: Set<SuraAyah> = emptySet(),
+    val coverStyleKey: String = "blank"
   ) : HighlightType
 }

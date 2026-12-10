@@ -46,6 +46,9 @@ public class QuranSettings implements PageThemeSettings {
   private static final String PREF_HAFIZ_BAR_X_FRACTION = "hafiz_bar_x_fraction";
   private static final String PREF_HAFIZ_BAR_Y_FRACTION = "hafiz_bar_y_fraction";
   private static final String PREF_SHOW_JUZ_TAB = "showJuzTab";
+  private static final String PREF_HIFZ_SORT_BY = "hifz_sort_by";
+  private static final String PREF_HIFZ_SORT_ASC = "hifz_sort_asc";
+  private static final String PREF_COLLECTION_SORT_PREFIX = "collection_sort_";
 
   private volatile SuraAyah activeHifzScopeStart = null;
   private volatile SuraAyah activeHifzScopeEnd = null;
@@ -195,7 +198,32 @@ public class QuranSettings implements PageThemeSettings {
   }
 
   public boolean isShowJuzTab() {
-    return prefs.getBoolean(PREF_SHOW_JUZ_TAB, true);
+    return prefs.getBoolean(PREF_SHOW_JUZ_TAB, false);
+  }
+
+  public String getHifzSortBy() {
+    return prefs.getString(PREF_HIFZ_SORT_BY, "DEADLINE");
+  }
+
+  public boolean isHifzSortAscending() {
+    return prefs.getBoolean(PREF_HIFZ_SORT_ASC, true);
+  }
+
+  public void setHifzSort(String sortBy, boolean ascending) {
+    prefs.edit()
+        .putString(PREF_HIFZ_SORT_BY, sortBy)
+        .putBoolean(PREF_HIFZ_SORT_ASC, ascending)
+        .apply();
+  }
+
+  public String getCollectionSortOrder(long collectionId) {
+    return prefs.getString(PREF_COLLECTION_SORT_PREFIX + collectionId, "MANUAL");
+  }
+
+  public void setCollectionSortOrder(long collectionId, String sortKey) {
+    prefs.edit()
+        .putString(PREF_COLLECTION_SORT_PREFIX + collectionId, sortKey)
+        .apply();
   }
 
   public SuraAyah getActiveHifzScopeStart() {
@@ -413,7 +441,7 @@ public class QuranSettings implements PageThemeSettings {
   }
 
   public String getHafizCoverStyle() {
-    return HafizCoverStyle.BLANK.getKey();
+    return prefs.getString(Constants.PREF_HAFIZ_COVER_STYLE, HafizCoverStyle.BLANK.getKey());
   }
 
   public void setHafizCoverStyle(String style) {

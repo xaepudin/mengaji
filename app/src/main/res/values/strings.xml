@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="app_name">Mengaji</string>
+  <string name="app_name">Muroja</string>
   <string name="downloadPrompt_title">Download Required Files?</string>
   <string name="downloadPrompt">In order for Quran Android to work properly,
         we need to download some files. If you do not do this now, the app
@@ -47,8 +47,8 @@
 
   <!-- about -->
   <string name="about_description">Quran for Android is a free Quran application. Please do not forget the contributors in your prayers.</string>
-  <string name="about_mengaji_section">About Mengaji</string>
-  <string name="about_mengaji_description">Mengaji is a personal, open-source Quran app for learning and memorizing. It builds on Quran for Android with Hifz mode, Lafzi ayah search, ayah collections, and a redesigned reader.</string>
+  <string name="about_mengaji_section">About Muroja</string>
+  <string name="about_mengaji_description">Muroja is a personal, open-source Quran app for learning and memorizing. It builds on Quran for Android with Hifz mode, Lafzi ayah search, ayah collections, and a redesigned reader.</string>
   <string name="about_mengaji_url" translatable="false">https://github.com/xaepudin/mengaji</string>
   <string name="about_original_project">Original project</string>
   <string name="about_original_project_title" translatable="false">Quran for Android</string>
@@ -262,6 +262,7 @@
   <string name="prefs_hafiz_action_reveal_until_ayah">Reveal all ayahs until chosen ayah</string>
   <string name="prefs_hafiz_action_word">Reveal word by word</string>
   <string name="prefs_hafiz_action_word_continuous">Reveal word by word continuously</string>
+  <string name="prefs_hafiz_action_peek">Peek while held</string>
   <string name="prefs_hafiz_swipe_enabled_title">Swipe up/down to change ayah</string>
   <string name="prefs_hafiz_swipe_enabled_summary">Swipe down to reveal the next ayah and swipe up to hide the previous ayah</string>
   <string name="prefs_hafiz_show_ayah_numbers_title">Show ayah numbers</string>
@@ -324,6 +325,7 @@
   <string name="import_data_error">Invalid backup file (or unable to read backup file).</string>
   <string name="import_data">Import Data</string>
   <string name="import_data_and_merge">If you import this file, it will add %1$d bookmark(s) and %2$d collection(s) to your current data. Import?</string>
+  <string name="import_data_and_merge_with_hifz">If you import this file, it will add %1$d bookmark(s), %2$d collection(s), and %3$d Hifz target(s) to your current data. Import?</string>
   <string name="import_successful">Import Successful</string>
   <string name="export_data_error">Error exporting data</string>
   <string name="exported_data">Data exported to %1$s</string>
@@ -551,6 +553,8 @@
   <string name="prefs_hafiz_cover_style_blank_summary">Clean mushaf look</string>
   <string name="prefs_hafiz_cover_style_tint">Subtle tint</string>
   <string name="prefs_hafiz_cover_style_tint_summary">Soft bars mark hidden lines</string>
+  <string name="prefs_hafiz_cover_style_blur">Blur</string>
+  <string name="prefs_hafiz_cover_style_blur_summary">Soft blur over hidden text</string>
   <string name="hafiz_gesture_tip">Tip: tap covered text to reveal, long-press to peek, or swipe up/down in per-page mode.</string>
   <string name="hafiz_first_words_none_short">Off</string>
   <string name="hafiz_options_gestures">Gestures</string>
@@ -590,7 +594,29 @@
   <string name="collection_add_ayah_range">Add ayah range</string>
   <string name="collection_range_from">From</string>
   <string name="collection_range_to">To</string>
-  <string name="collection_reorder_hint">Drag handle to reorder · Swipe to remove</string>
+  <string name="collection_reorder_hint">Drag handles to reorder · Tap Done when finished</string>
+  <string name="collection_reorder_action">Reorder entries</string>
+  <string name="collection_reorder_done">Done</string>
+  <string name="collection_sort_manual">Manual order</string>
+  <string name="collection_sort_manual_short">Manual</string>
+  <string name="collection_sort_location_asc">Location (Al-Fatihah → An-Nas)</string>
+  <string name="collection_sort_location_desc">Location (An-Nas → Al-Fatihah)</string>
+  <string name="collection_sort_location_asc_short">Location ↑</string>
+  <string name="collection_sort_location_desc_short">Location ↓</string>
+  <string name="collection_reading_display_settings">Reading options</string>
+  <string name="collection_reading_layout">Layout</string>
+  <string name="collection_reading_text_size">Arabic text size</string>
+  <string name="collection_reading_order">Order</string>
+  <string name="collection_reading_jump_search_hint">Filter entries by title or surah</string>
+  <string name="collection_reading_jump_current">Current</string>
+  <string name="collection_new_short">New</string>
+  <string name="collection_add_all_to_hifz">Add all to Hifz</string>
+  <string name="collection_add_all_to_hifz_confirm">Add %1$d entries from \"%2$s\" as individual Hifz targets? Entries already in Hifz will be skipped.</string>
+  <string name="collection_added_to_hifz_count">Added %1$d target(s) to Hifz</string>
+  <string name="collection_added_to_hifz_partial">Added %1$d new target(s) (%2$d already in Hifz)</string>
+  <string name="collection_already_in_hifz">Already in your Hifz list</string>
+  <string name="sura_filter_hint">Filter surah by name or number</string>
+  <string name="sura_filter_empty">No matching surahs</string>
   <string name="collection_entry_removed">Removed %1$s</string>
   <plurals name="collection_ayah_count">
     <item quantity="one">%d ayah</item>
@@ -691,12 +717,41 @@
   <string name="hifz_review_learning_desc">Still memorizing this page (won\'t appear as overdue)</string>
   <string name="hifz_review_clear_title">Remove from tracker</string>
   <string name="hifz_review_clear_desc">Stop tracking this page\'s memorization status</string>
+  <string name="tab_collection">Collection</string>
   <string name="tab_hifz">Hifz</string>
   <string name="hifz_empty_title">Start your Hifz list</string>
-  <string name="hifz_empty_subtitle">Add a surah, page, or custom ayah range you are memorizing or reviewing.</string>
+  <string name="hifz_empty_subtitle">Add a surah, juz, page, or custom ayah range you are memorizing or reviewing.</string>
   <string name="hifz_add_target">Add to Hifz</string>
   <string name="hifz_add_short">Add</string>
   <string name="hifz_filter_all">All</string>
+  <string name="hifz_filter_status">Status</string>
+  <string name="hifz_filter_type">Type</string>
+  <string name="hifz_filter_all_types">All types</string>
+  <string name="hifz_filter_clear">Clear</string>
+  <string name="hifz_sort_deadline">Deadline</string>
+  <string name="hifz_sort_deadline_short">Deadline</string>
+  <string name="hifz_sort_deadline_asc">Soonest first</string>
+  <string name="hifz_sort_deadline_desc">Latest first</string>
+  <string name="hifz_sort_location">Location in Quran</string>
+  <string name="hifz_sort_location_short">Location</string>
+  <string name="hifz_sort_location_asc">Al-Fatihah → An-Nas</string>
+  <string name="hifz_sort_location_desc">An-Nas → Al-Fatihah</string>
+  <string name="hifz_sort_date_added">Date added</string>
+  <string name="hifz_sort_date_added_short">Added</string>
+  <string name="hifz_sort_date_added_asc">Oldest first</string>
+  <string name="hifz_sort_date_added_desc">Newest first</string>
+  <string name="hifz_sort_strength">Memory strength</string>
+  <string name="hifz_sort_strength_short">Strength</string>
+  <string name="hifz_sort_strength_asc">Weakest first</string>
+  <string name="hifz_sort_strength_desc">Strongest first</string>
+  <string name="hifz_sort_last_reviewed">Last reviewed</string>
+  <string name="hifz_sort_last_reviewed_short">Reviewed</string>
+  <string name="hifz_sort_last_reviewed_asc">Longest ago</string>
+  <string name="hifz_sort_last_reviewed_desc">Most recent</string>
+  <string name="hifz_sort_title">Title</string>
+  <string name="hifz_sort_title_short">Title</string>
+  <string name="hifz_sort_title_asc">A → Z</string>
+  <string name="hifz_sort_title_desc">Z → A</string>
   <string name="hifz_filter_due">Due</string>
   <string name="hifz_filter_learning">Learning</string>
   <string name="hifz_filter_memorized">Memorized</string>
@@ -707,9 +762,13 @@
   <string name="hifz_edit_details">Edit title &amp; note</string>
   <string name="hifz_remove_entry">Remove from Hifz</string>
   <string name="hifz_target_surah">Surah</string>
+  <string name="hifz_target_juz">Juz</string>
   <string name="hifz_target_pages">Page(s)</string>
   <string name="hifz_target_ayah">Custom Ayah</string>
+  <string name="hifz_filter_type_page">Page</string>
   <string name="hifz_search_surah_hint">Filter surah by name or number</string>
+  <string name="hifz_search_juz_hint">Filter juz by number or surah</string>
+  <string name="hifz_juz_title">Juz %1$d</string>
   <string name="hifz_from_page">From page</string>
   <string name="hifz_to_page_optional">To page (optional)</string>
   <string name="hifz_start_surah">Start surah</string>
@@ -723,8 +782,9 @@
   <string name="hifz_entry_review_saved">Review saved for %1$s</string>
   <string name="hifz_entry_removed">Removed \"%1$s\" from Hifz</string>
   <string name="hifz_page_not_in_list_title">Not in your Hifz list yet</string>
-  <string name="hifz_page_not_in_list_desc">Add this surah or page to track memorization and Muraja\'ah reviews.</string>
+  <string name="hifz_page_not_in_list_desc">Add this surah, juz, or page to track memorization and Muraja\'ah reviews.</string>
   <string name="hifz_quick_add_surah">Add Surah %1$s</string>
+  <string name="hifz_quick_add_juz">Add Juz %1$d</string>
   <string name="hifz_quick_add_page">Add Page %1$d</string>
   <string name="hifz_open_tab">Open Hifz tab</string>
   <string name="hifz_entry_status_section">Entry status</string>
@@ -735,4 +795,139 @@
   <string name="hifz_surah_scope">Surah %1$d · %2$d ayahs · %3$s</string>
   <string name="prefs_show_juz_tab_title">Show Juz\' tab</string>
   <string name="prefs_show_juz_tab_summary">Display the Juz\' section on the home tab bar</string>
+
+  <!-- Ayah Notes / Tadabbur Journal -->
+  <string name="ayah_notes_title">Tadabbur Notes</string>
+  <string name="ayah_notes_banner_empty">Capture reflections &amp; study notes on any ayah</string>
+  <plurals name="ayah_notes_count">
+    <item quantity="one">%d note</item>
+    <item quantity="other">%d notes</item>
+  </plurals>
+  <plurals name="notes_import_summary">
+    <item quantity="one">Also includes %d Tadabbur note.</item>
+    <item quantity="other">Also includes %d Tadabbur notes.</item>
+  </plurals>
+  <string name="ayah_notes_search_hint">Search notes or surah…</string>
+  <string name="ayah_notes_sort_recent">Recent</string>
+  <string name="ayah_notes_sort_recent_full">Recently updated</string>
+  <string name="ayah_notes_sort_oldest">Oldest</string>
+  <string name="ayah_notes_sort_oldest_full">Oldest first</string>
+  <string name="ayah_notes_sort_quran">Quran order</string>
+  <string name="ayah_notes_sort_quran_asc_full">Quran order (Al-Fatihah → An-Nas)</string>
+  <string name="ayah_notes_sort_quran_desc">Reverse order</string>
+  <string name="ayah_notes_sort_quran_desc_full">Reverse Quran order (An-Nas → Al-Fatihah)</string>
+  <string name="ayah_notes_sort_title">Title</string>
+  <string name="ayah_notes_sort_title_full">Title (A–Z)</string>
+  <string name="ayah_notes_empty_title">No Tadabbur notes yet</string>
+  <string name="ayah_notes_empty_subtitle">Long-press any ayah while reading and tap Tadabbur Note to save reflections.</string>
+  <string name="ayah_notes_no_matches">No matching notes</string>
+  <string name="ayah_notes_no_matches_subtitle">Try a different keyword or surah name.</string>
+  <string name="ayah_note_sheet_title">Tadabbur Note</string>
+  <string name="ayah_note_view_all">All notes</string>
+  <string name="ayah_note_existing_header">Saved notes on this ayah</string>
+  <string name="ayah_note_new_header">Add reflection</string>
+  <string name="ayah_note_edit_header">Edit note</string>
+  <string name="ayah_note_title_hint">Title (optional)</string>
+  <string name="ayah_note_body_hint">Write your reflection or note…</string>
+  <string name="ayah_note_save">Save note</string>
+  <string name="ayah_note_saved">Tadabbur note saved</string>
+  <string name="ayah_note_deleted">Note deleted</string>
+  <string name="ayah_note_edit">Edit</string>
+  <string name="ayah_note_delete">Delete</string>
+  <string name="ayah_note_open_mushaf">Open</string>
+  <string name="ayah_note_back">Back</string>
+  <string name="ayah_note_share">Share note</string>
+
+  <!-- Mutashabihat (Similar Verses) Inspector -->
+  <string name="mutashabihat_title">Similar Verses</string>
+  <string name="mutashabihat_loading">Finding similar verses…</string>
+  <string name="mutashabihat_current_verse">Current verse</string>
+  <string name="mutashabihat_diff_legend">Highlighted = differs</string>
+  <plurals name="mutashabihat_matches_count">
+    <item quantity="one">%d similar verse</item>
+    <item quantity="other">%d similar verses</item>
+  </plurals>
+  <string name="mutashabihat_tap_to_compare">Tap a verse to compare</string>
+  <string name="mutashabihat_exact_match">Identical</string>
+  <string name="mutashabihat_percent_match">%1$d%% similar</string>
+  <string name="mutashabihat_jump_verse">Jump</string>
+  <string name="mutashabihat_add_note">Add Note</string>
+  <string name="mutashabihat_note_prefill_title">Mutashabihat: %1$s ↔ %2$s</string>
+  <string name="mutashabihat_empty_title">Unique verse</string>
+  <string name="mutashabihat_empty_subtitle">No closely similar verses were found for this ayah.</string>
+
+  <!-- Khatam / Daily Reading Plan -->
+  <string name="khatam_plan_title">Khatam Plan</string>
+  <string name="khatam_plan_cta_subtitle">Finish the Quran at your own pace</string>
+  <string name="khatam_plan_start">Set up</string>
+  <plurals name="khatam_completed_count">
+    <item quantity="one">%d Khatam completed</item>
+    <item quantity="other">%d Khatams completed</item>
+  </plurals>
+  <string name="khatam_cycle_complete_title">Khatam Complete!</string>
+  <string name="khatam_cycle_complete_summary">%1$d / %1$d pages read · Ready for your next Khatam</string>
+  <string name="khatam_progress_simple">Page %1$d · %2$d of %3$d pages (%4$d%%)</string>
+  <string name="khatam_today_progress">Today: %1$d / %2$d pages</string>
+  <string name="khatam_today_done">Done for today</string>
+  <string name="khatam_start_reading">Start Reading</string>
+  <string name="khatam_continue_reading">Continue Reading</string>
+  <string name="khatam_edit_plan">Update plan</string>
+  <string name="khatam_start_next">Start next Khatam</string>
+  <string name="khatam_sheet_subtitle">Progress updates automatically as you turn pages</string>
+  <string name="khatam_presets_header">Choose your pace</string>
+  <string name="khatam_preset_30d_title">30 days</string>
+  <string name="khatam_preset_30d_sub">1 Juz / day (~20 pages)</string>
+  <string name="khatam_preset_60d_title">60 days</string>
+  <string name="khatam_preset_60d_sub">½ Juz / day (~10 pages)</string>
+  <string name="khatam_preset_4p_title">4 pages / day</string>
+  <string name="khatam_preset_4p_sub">Calm pace (~5 months)</string>
+  <string name="khatam_preset_custom_title">Custom</string>
+  <string name="khatam_preset_custom_sub">Pick days or pages</string>
+  <string name="khatam_goal_by_days">Finish in days</string>
+  <string name="khatam_goal_by_pages">Pages per day</string>
+  <string name="khatam_target_days_label">Target days</string>
+  <string name="khatam_daily_pages_label">Pages per day</string>
+  <string name="khatam_approx_pages_per_day">About %1$d pages per day</string>
+  <string name="khatam_approx_days_to_finish">About %1$d days to finish</string>
+  <string name="khatam_start_page_label">Start at page</string>
+  <string name="khatam_current_page_label">Current page</string>
+  <string name="khatam_use_last_page">Page %1$d</string>
+  <string name="khatam_remove_plan">Stop plan</string>
+  <string name="khatam_save_plan">Save</string>
+
+  <!-- Starter Packs (Collections & Hifz) -->
+  <string name="starter_pack_card_title">Start with curated packs</string>
+  <string name="starter_pack_card_subtitle">Import 15 Quranic Du\'as into Collections or 10 common surahs &amp; ayahs into Hifz.</string>
+  <string name="starter_pack_import_duas">Import Quranic Du\'as</string>
+  <string name="starter_pack_import_hifz">Import Common Hifz</string>
+  <string name="starter_pack_hifz_button">Import common Hifz (10)</string>
+  <string name="starter_duas_imported">Imported Quranic Du\'as (%1$d verses)</string>
+  <string name="starter_hifz_imported">Imported %1$d common Hifz targets</string>
+  <string name="starter_duas_collection_name">Quranic Du\'as</string>
+  <string name="starter_duas_collection_note">Selected supplications from the Holy Quran</string>
+  <string name="starter_dua_acceptance">Acceptance of deeds (Ibrahim &amp; Ismail)</string>
+  <string name="starter_dua_goodness">Good in this world and the Hereafter</string>
+  <string name="starter_dua_patience">Patience and steadfastness</string>
+  <string name="starter_dua_mercy_ease">Mercy, ease, and forgiveness</string>
+  <string name="starter_dua_steadfast_heart">Steadfast hearts upon guidance</string>
+  <string name="starter_dua_righteous_offspring">Righteous offspring (Zakariyya)</string>
+  <string name="starter_dua_adam_repentance">Repentance and forgiveness (Adam)</string>
+  <string name="starter_dua_ibrahim_prayer">Steadfastness in prayer &amp; parents (Ibrahim)</string>
+  <string name="starter_dua_parents">Mercy for parents</string>
+  <string name="starter_dua_kahf_guidance">Mercy and right guidance (People of the Cave)</string>
+  <string name="starter_dua_musa_clarity">Clarity of heart and speech (Musa)</string>
+  <string name="starter_dua_knowledge">Increase in beneficial knowledge</string>
+  <string name="starter_dua_yunus_relief">Relief from distress (Yunus)</string>
+  <string name="starter_dua_family_joy">Comfort in spouse and children</string>
+  <string name="starter_dua_pure_hearts">Forgiveness and pure hearts</string>
+  <string name="starter_hifz_fatihah">Surah Al-Fatihah</string>
+  <string name="starter_hifz_kursi">Ayat al-Kursi</string>
+  <string name="starter_hifz_baqarah_end">Last 2 Ayahs of Al-Baqarah</string>
+  <string name="starter_hifz_kahf_first_10">First 10 Ayahs of Al-Kahf</string>
+  <string name="starter_hifz_mulk">Surah Al-Mulk</string>
+  <string name="starter_hifz_ala">Surah Al-A\'la</string>
+  <string name="starter_hifz_duha">Surah Ad-Duha</string>
+  <string name="starter_hifz_ikhlas">Surah Al-Ikhlas</string>
+  <string name="starter_hifz_falaq">Surah Al-Falaq</string>
+  <string name="starter_hifz_nas">Surah An-Nas</string>
 </resources>

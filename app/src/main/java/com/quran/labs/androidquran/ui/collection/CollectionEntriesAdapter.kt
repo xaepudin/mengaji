@@ -21,6 +21,7 @@ class CollectionEntriesAdapter(
   private val quranInfo: QuranInfo,
   private val quranDisplayData: QuranDisplayData,
   private val onClick: (AyahCollectionEntry) -> Unit,
+  private val onAddToHifz: (AyahCollectionEntry) -> Unit,
   private val onRename: (AyahCollectionEntry) -> Unit,
   private val onEditRange: (AyahCollectionEntry) -> Unit,
   private val onDelete: (AyahCollectionEntry) -> Unit,
@@ -28,6 +29,16 @@ class CollectionEntriesAdapter(
 ) : RecyclerView.Adapter<CollectionEntriesAdapter.ViewHolder>() {
 
   private val items = ArrayList<AyahCollectionEntry>()
+
+  var reorderMode: Boolean = false
+    set(value) {
+      if (field != value) {
+        field = value
+        if (items.isNotEmpty()) {
+          notifyItemRangeChanged(0, items.size, PAYLOAD_REORDER_MODE)
+        }
+      }
+    }
 
   init {
     setHasStableIds(true)
@@ -70,11 +81,21 @@ class CollectionEntriesAdapter(
   }
 
   override fun onBindViewHolder(holder: ViewHolder, position: Int, payloads: MutableList<Any>) {
-    if (payloads.contains(PAYLOAD_POSITION)) {
-      holder.number.text = QuranUtils.getLocalizedNumber(position + 1)
+    if (payloads.isNotEmpty()) {
+      if (payloads.contains(PAYLOAD_POSITION)) {
+        holder.number.text = QuranUtils.getLocalizedNumber(position + 1)
+      }
+      if (payloads.contains(PAYLOAD_REORDER_MODE)) {
+        bindReorderControls(holder)
+      }
       return
     }
     onBindViewHolder(holder, position)
+  }
+
+  private fun bindReorderControls(holder: ViewHolder) {
+    holder.dragHandle.visibility = if (reorderMode) View.VISIBLE else View.GONE
+    holder.options.visibility = if (reorderMode) View.GONE else View.VISIBLE
   }
 
   @SuppressLint("ClickableViewAccessibility")
@@ -109,14 +130,17 @@ class CollectionEntriesAdapter(
       ayahCount
     )
 
+    bindReorderControls(holder)
     holder.dragHandle.setOnTouchListener { _, event ->
-      if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+      if (reorderMode && event.actionMasked == MotionEvent.ACTION_DOWN) {
         onStartDrag(holder)
       }
       false
     }
 
-    holder.itemView.setOnClickListener { onClick(entry) }
+    holder.itemView.setOnClickListener {
+      if (!reorderMode) onClick(entry)
+    }
     holder.options.setOnClickListener { anchor ->
       PopupMenu(anchor.context, anchor).apply {
         inflate(R.menu.collection_entry_menu)
@@ -124,6 +148,11 @@ class CollectionEntriesAdapter(
           when (item.itemId) {
             R.id.action_open_entry -> {
               onClick(entry)
+              true
+            }
+
+            R.id.action_add_entry_to_hifz -> {
+              onAddToHifz(entry)
               true
             }
 
@@ -181,5 +210,6 @@ class CollectionEntriesAdapter(
 
   private companion object {
     const val PAYLOAD_POSITION = "position"
+    const val PAYLOAD_REORDER_MODE = "reorder_mode"
   }
 }

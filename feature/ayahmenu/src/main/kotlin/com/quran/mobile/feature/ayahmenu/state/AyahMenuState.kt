@@ -45,4 +45,7 @@ sealed interface AyahMenuEvent {
   data object ClearReadingBookmark : AyahMenuEvent
   data object ShowOtherReadingBookmarks : AyahMenuEvent
   data object ShowCollections : AyahMenuEvent
+  data object AddToHifz : AyahMenuEvent
+  data object ShowNote : AyahMenuEvent
+  data object ShowMutashabihat : AyahMenuEvent
 }

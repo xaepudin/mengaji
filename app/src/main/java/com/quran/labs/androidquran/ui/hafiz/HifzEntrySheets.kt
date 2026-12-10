@@ -3,6 +3,10 @@
 package com.quran.labs.androidquran.ui.hafiz
 
 import android.content.Context
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.compose.ui.platform.ComposeView
+import com.quran.labs.androidquran.common.ui.core.QuranTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -83,6 +88,56 @@ data class NewHifzTargetDraft(
   val note: String
 )
 
+data class JuzBounds(
+  val juz: Int,
+  val start: SuraAyah,
+  val end: SuraAyah,
+  val startPage: Int,
+  val endPage: Int
+)
+
+fun resolveJuzBounds(quranInfo: QuranInfo, juz: Int): JuzBounds {
+  val safeJuz = juz.coerceIn(1, 30)
+  val start: SuraAyah
+  val end: SuraAyah
+  val startPage: Int
+  val endPage: Int
+  if (quranInfo.quarters.size >= 240) {
+    start = quranInfo.getQuarterByIndex((safeJuz - 1) * 8)
+    end = if (safeJuz < 30) {
+      val nextStart = quranInfo.getQuarterByIndex(safeJuz * 8)
+      if (nextStart.ayah > 1) {
+        SuraAyah(nextStart.sura, nextStart.ayah - 1)
+      } else {
+        val prevSura = (nextStart.sura - 1).coerceAtLeast(1)
+        SuraAyah(prevSura, quranInfo.getNumberOfAyahs(prevSura))
+      }
+    } else {
+      SuraAyah(114, quranInfo.getNumberOfAyahs(114))
+    }
+    startPage = quranInfo.getPageFromSuraAyah(start.sura, start.ayah)
+    endPage = quranInfo.getPageFromSuraAyah(end.sura, end.ayah).coerceAtLeast(startPage)
+  } else {
+    startPage = quranInfo.getStartingPageForJuz(safeJuz)
+    endPage = if (safeJuz < 30) {
+      (quranInfo.getStartingPageForJuz(safeJuz + 1) - 1).coerceAtLeast(startPage)
+    } else {
+      quranInfo.numberOfPages
+    }
+    val startRange = quranInfo.getVerseRangeForPage(startPage)
+    val endRange = quranInfo.getVerseRangeForPage(endPage)
+    start = SuraAyah(startRange.startSura, startRange.startAyah)
+    end = SuraAyah(endRange.endingSura, endRange.endingAyah)
+  }
+  return JuzBounds(
+    juz = safeJuz,
+    start = start,
+    end = end,
+    startPage = startPage,
+    endPage = endPage
+  )
+}
+
 fun formatHifzPageRange(context: Context, startPage: Int, endPage: Int): String {
   return if (startPage == endPage) {
     context.getString(R.string.hifz_page_single, startPage)
@@ -102,6 +157,16 @@ fun formatHifzEntryScope(
     HifzTargetType.SURAH -> {
       val ayahs = quranInfo.getNumberOfAyahs(entry.start.sura)
       context.getString(R.string.hifz_surah_scope, entry.start.sura, ayahs, pagesText)
+    }
+
+    HifzTargetType.JUZ -> {
+      val startSuraName = quranDisplayData.getSuraName(context, entry.start.sura, false)
+      val endSuraName = quranDisplayData.getSuraName(context, entry.end.sura, false)
+      if (entry.start.sura == entry.end.sura) {
+        "$pagesText · $startSuraName"
+      } else {
+        "$pagesText · $startSuraName – $endSuraName"
+      }
     }
 
     HifzTargetType.PAGE -> {
@@ -167,25 +232,46 @@ fun AddHifzEntrySheet(
   quranInfo: QuranInfo,
   quranDisplayData: QuranDisplayData,
   onDismiss: () -> Unit,
-  onConfirm: (NewHifzTargetDraft) -> Unit
+  onConfirm: (NewHifzTargetDraft) -> Unit,
+  initialTargetType: HifzTargetType = HifzTargetType.SURAH,
+  initialStart: SuraAyah? = null,
+  initialEnd: SuraAyah? = null
 ) {
   val context = LocalContext.current
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val scope = rememberCoroutineScope()
   val totalPages = quranInfo.numberOfPages
 
-  var targetType by remember { mutableStateOf(HifzTargetType.SURAH) }
-  var selectedSura by remember { mutableIntStateOf(67) } // Al-Mulk as a friendly default
+  val resolvedStart = initialStart?.let { s ->
+    val e = initialEnd ?: s
+    minOf(s, e)
+  }
+  val resolvedEnd = initialStart?.let { s ->
+    val e = initialEnd ?: s
+    maxOf(s, e)
+  }
+  val initialPage = resolvedStart?.let { quranInfo.getPageFromSuraAyah(it.sura, it.ayah) } ?: 1
+  val initialJuz = resolvedStart?.let {
+    quranInfo.getJuzForDisplayFromPage(initialPage).coerceIn(1, 30)
+  } ?: 30
+
+  var targetType by remember { mutableStateOf(initialTargetType) }
+  var selectedSura by remember { mutableIntStateOf(resolvedStart?.sura ?: 67) }
   var suraQuery by remember { mutableStateOf("") }
 
-  var fromPageText by remember { mutableStateOf("1") }
+  var selectedJuz by remember { mutableIntStateOf(initialJuz) }
+  var juzQuery by remember { mutableStateOf("") }
+
+  var fromPageText by remember { mutableStateOf(initialPage.toString()) }
   var toPageText by remember { mutableStateOf("") }
 
-  var startSura by remember { mutableIntStateOf(1) }
-  var startAyahText by remember { mutableStateOf("1") }
-  var endSura by remember { mutableIntStateOf(1) }
-  var endSuraManuallySet by remember { mutableStateOf(false) }
-  var endAyahText by remember { mutableStateOf("7") }
+  var startSura by remember { mutableIntStateOf(resolvedStart?.sura ?: 1) }
+  var startAyahText by remember { mutableStateOf((resolvedStart?.ayah ?: 1).toString()) }
+  var endSura by remember { mutableIntStateOf(resolvedEnd?.sura ?: 1) }
+  var endSuraManuallySet by remember {
+    mutableStateOf(resolvedStart != null && resolvedEnd != null && resolvedStart.sura != resolvedEnd.sura)
+  }
+  var endAyahText by remember { mutableStateOf((resolvedEnd?.ayah ?: 7).toString()) }
 
   var customTitle by remember { mutableStateOf("") }
   var noteText by remember { mutableStateOf("") }
@@ -201,8 +287,22 @@ fun AddHifzEntrySheet(
     }
   }
 
+  val allJuz = remember(context, quranInfo) {
+    (1..30).map { juz ->
+      val bounds = resolveJuzBounds(quranInfo, juz)
+      val startSuraName = quranDisplayData.getSuraName(context, bounds.start.sura, false)
+      val endSuraName = quranDisplayData.getSuraName(context, bounds.end.sura, false)
+      val suraSpan = if (bounds.start.sura == bounds.end.sura) {
+        startSuraName
+      } else {
+        "$startSuraName – $endSuraName"
+      }
+      Triple(bounds, context.getString(R.string.hifz_juz_title, juz), suraSpan)
+    }
+  }
+
   val draft = remember(
-    targetType, selectedSura, fromPageText, toPageText,
+    targetType, selectedSura, selectedJuz, fromPageText, toPageText,
     startSura, startAyahText, endSura, endAyahText,
     customTitle, noteText, initialStatus
   ) {
@@ -212,6 +312,7 @@ fun AddHifzEntrySheet(
       quranDisplayData = quranDisplayData,
       targetType = targetType,
       selectedSura = selectedSura,
+      selectedJuz = selectedJuz,
       fromPageText = fromPageText,
       toPageText = toPageText,
       startSura = startSura,
@@ -269,26 +370,39 @@ fun AddHifzEntrySheet(
 
       Spacer(modifier = Modifier.height(6.dp))
 
-      // 3-way target selector: Surah | Page(s) | Custom Ayah
-      Row(
+      // 4-way target selector: Surah | Juz | Page(s) | Custom Ayah
+      LazyRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
       ) {
-        FilterChip(
-          selected = targetType == HifzTargetType.SURAH,
-          onClick = { targetType = HifzTargetType.SURAH },
-          label = { Text(stringResource(R.string.hifz_target_surah)) }
-        )
-        FilterChip(
-          selected = targetType == HifzTargetType.PAGE,
-          onClick = { targetType = HifzTargetType.PAGE },
-          label = { Text(stringResource(R.string.hifz_target_pages)) }
-        )
-        FilterChip(
-          selected = targetType == HifzTargetType.AYAH_RANGE,
-          onClick = { targetType = HifzTargetType.AYAH_RANGE },
-          label = { Text(stringResource(R.string.hifz_target_ayah)) }
-        )
+        item {
+          FilterChip(
+            selected = targetType == HifzTargetType.SURAH,
+            onClick = { targetType = HifzTargetType.SURAH },
+            label = { Text(stringResource(R.string.hifz_target_surah)) }
+          )
+        }
+        item {
+          FilterChip(
+            selected = targetType == HifzTargetType.JUZ,
+            onClick = { targetType = HifzTargetType.JUZ },
+            label = { Text(stringResource(R.string.hifz_target_juz)) }
+          )
+        }
+        item {
+          FilterChip(
+            selected = targetType == HifzTargetType.PAGE,
+            onClick = { targetType = HifzTargetType.PAGE },
+            label = { Text(stringResource(R.string.hifz_target_pages)) }
+          )
+        }
+        item {
+          FilterChip(
+            selected = targetType == HifzTargetType.AYAH_RANGE,
+            onClick = { targetType = HifzTargetType.AYAH_RANGE },
+            label = { Text(stringResource(R.string.hifz_target_ayah)) }
+          )
+        }
       }
 
       Spacer(modifier = Modifier.height(10.dp))
@@ -362,6 +476,87 @@ fun AddHifzEntrySheet(
                       ),
                       style = MaterialTheme.typography.bodySmall,
                       color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                  }
+                  if (isSelected) {
+                    Icon(
+                      imageVector = QuranIcons.Check,
+                      contentDescription = null,
+                      tint = MaterialTheme.colorScheme.primary,
+                      modifier = Modifier.size(18.dp)
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        HifzTargetType.JUZ -> {
+          OutlinedTextField(
+            value = juzQuery,
+            onValueChange = { juzQuery = it },
+            placeholder = { Text(stringResource(R.string.hifz_search_juz_hint)) },
+            leadingIcon = {
+              Icon(
+                imageVector = QuranIcons.Search,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+              )
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+          )
+          Spacer(modifier = Modifier.height(8.dp))
+          val filteredJuz = remember(juzQuery, allJuz) {
+            val q = juzQuery.trim().lowercase()
+            if (q.isEmpty()) allJuz
+            else allJuz.filter { (bounds, title, suraSpan) ->
+              bounds.juz.toString().contains(q) ||
+                title.lowercase().contains(q) ||
+                suraSpan.lowercase().contains(q)
+            }
+          }
+          Surface(
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+              .fillMaxWidth()
+              .heightIn(max = 210.dp)
+          ) {
+            LazyColumn {
+              items(filteredJuz, key = { it.first.juz }) { (bounds, title, suraSpan) ->
+                val isSelected = bounds.juz == selectedJuz
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                      if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                      else Color.Transparent
+                    )
+                    .clickable { selectedJuz = bounds.juz }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
+                  Text(
+                    text = "${bounds.juz}.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(34.dp)
+                  )
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      text = title,
+                      style = MaterialTheme.typography.bodyMedium,
+                      fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                      color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                      text = "${formatHifzPageRange(context, bounds.startPage, bounds.endPage)} · $suraSpan",
+                      style = MaterialTheme.typography.bodySmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis
                     )
                   }
                   if (isSelected) {
@@ -566,6 +761,87 @@ fun AddHifzEntrySheet(
   }
 }
 
+/**
+ * View-hostable wrapper for [AddHifzEntrySheet], used from non-Compose activities like
+ * [com.quran.labs.androidquran.ui.PagerActivity] when adding an ayah/range to Hifz from the reader.
+ */
+class AddHifzEntrySheetWrapper(
+  context: Context,
+  useDarkTheme: Boolean,
+  quranInfo: QuranInfo,
+  quranDisplayData: QuranDisplayData,
+  initialTargetType: HifzTargetType,
+  initialStart: SuraAyah?,
+  initialEnd: SuraAyah?,
+  onConfirm: (NewHifzTargetDraft) -> Unit,
+  private val onDismissed: () -> Unit
+) : FrameLayout(context) {
+
+  private var hasDismissed = false
+
+  init {
+    val composeView = ComposeView(context).apply {
+      setContent {
+        QuranTheme(useDarkTheme = useDarkTheme) {
+          AddHifzEntrySheet(
+            quranInfo = quranInfo,
+            quranDisplayData = quranDisplayData,
+            initialTargetType = initialTargetType,
+            initialStart = initialStart,
+            initialEnd = initialEnd,
+            onDismiss = ::dispatchDismissOnce,
+            onConfirm = onConfirm
+          )
+        }
+      }
+    }
+    addView(composeView, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+  }
+
+  private fun dispatchDismissOnce() {
+    if (!hasDismissed) {
+      hasDismissed = true
+      onDismissed()
+    }
+  }
+
+  companion object {
+    fun show(
+      context: Context,
+      hostContainer: ViewGroup,
+      useDarkTheme: Boolean,
+      quranInfo: QuranInfo,
+      quranDisplayData: QuranDisplayData,
+      initialTargetType: HifzTargetType,
+      initialStart: SuraAyah? = null,
+      initialEnd: SuraAyah? = null,
+      onConfirm: (NewHifzTargetDraft) -> Unit,
+      onDismissed: () -> Unit = {}
+    ) {
+      lateinit var wrapper: AddHifzEntrySheetWrapper
+      wrapper = AddHifzEntrySheetWrapper(
+        context = context,
+        useDarkTheme = useDarkTheme,
+        quranInfo = quranInfo,
+        quranDisplayData = quranDisplayData,
+        initialTargetType = initialTargetType,
+        initialStart = initialStart,
+        initialEnd = initialEnd,
+        onConfirm = onConfirm,
+        onDismissed = {
+          hostContainer.removeView(wrapper)
+          onDismissed()
+        }
+      )
+      hostContainer.addView(
+        wrapper,
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.MATCH_PARENT
+      )
+    }
+  }
+}
+
 @Composable
 private fun SurahDropdownField(
   label: String,
@@ -624,6 +900,7 @@ private fun buildDraft(
   quranDisplayData: QuranDisplayData,
   targetType: HifzTargetType,
   selectedSura: Int,
+  selectedJuz: Int,
   fromPageText: String,
   toPageText: String,
   startSura: Int,
@@ -651,6 +928,21 @@ private fun buildDraft(
         end = end,
         startPage = pStart,
         endPage = pEnd,
+        status = status,
+        note = noteText.trim()
+      )
+    }
+
+    HifzTargetType.JUZ -> {
+      val bounds = resolveJuzBounds(quranInfo, selectedJuz)
+      val defaultTitle = context.getString(R.string.hifz_juz_title, bounds.juz)
+      NewHifzTargetDraft(
+        title = customTitle.trim().ifEmpty { defaultTitle },
+        targetType = HifzTargetType.JUZ,
+        start = bounds.start,
+        end = bounds.end,
+        startPage = bounds.startPage,
+        endPage = bounds.endPage,
         status = status,
         note = noteText.trim()
       )

@@ -22,7 +22,7 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.runBlocking
 
 /**
- * [RemoteViewsFactory] implementation responsible for providing Mengaji's Collections and Bookmarks
+ * [RemoteViewsFactory] implementation responsible for providing Muroja's Collections and Bookmarks
  * to be displayed in [BookmarksWidget].
  */
 class BookmarksWidgetListProvider(private val context: Context) : RemoteViewsFactory {

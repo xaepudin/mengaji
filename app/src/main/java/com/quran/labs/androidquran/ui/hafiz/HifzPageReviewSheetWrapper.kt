@@ -118,6 +118,7 @@ class HifzPageReviewSheetWrapper(
     val currentSuraName = remember(currentSura) {
       quranDisplayData.getSuraName(activity, currentSura, false)
     }
+    val currentJuz = remember(page) { quranInfo.getJuzForDisplayFromPage(page).coerceIn(1, 30) }
 
     fun closeSheet(afterClose: (() -> Unit)? = null) {
       scope.launch {
@@ -214,6 +215,41 @@ class HifzPageReviewSheetWrapper(
               )
               Spacer(modifier = Modifier.width(6.dp))
               Text(stringResource(R.string.hifz_quick_add_surah, currentSuraName))
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+              onClick = {
+                activity.lifecycleScope.launch {
+                  val bounds = resolveJuzBounds(quranInfo, currentJuz)
+                  val title = activity.getString(R.string.hifz_juz_title, bounds.juz)
+                  val newId = hifzEntryDao.addEntry(
+                    title = title,
+                    targetType = HifzTargetType.JUZ,
+                    start = bounds.start,
+                    end = bounds.end,
+                    startPage = bounds.startPage,
+                    endPage = bounds.endPage,
+                    status = HifzPageStatus.LEARNING
+                  )
+                  selectedEntryId = newId
+                  Toast.makeText(
+                    activity,
+                    activity.getString(R.string.hifz_entry_added, title),
+                    Toast.LENGTH_SHORT
+                  ).show()
+                }
+              },
+              modifier = Modifier.fillMaxWidth()
+            ) {
+              Icon(
+                painter = painterResource(R.drawable.ic_add_24),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(stringResource(R.string.hifz_quick_add_juz, currentJuz))
             }
 
             Spacer(modifier = Modifier.height(8.dp))

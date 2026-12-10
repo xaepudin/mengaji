@@ -29,7 +29,10 @@ fun QuranPageWrapper(
   onPagePositioned: (Float, Float, Int, Int) -> Unit,
   onSelectionStart: (Float, Float) -> Unit,
   onSelectionModified: (Float, Float) -> Unit,
-  onSelectionEnd: () -> Unit
+  onSelectionEnd: () -> Unit,
+  isHifzEnabled: Boolean = false,
+  isHifzSwipeEnabled: Boolean = false,
+  onHifzSwipe: (Boolean) -> Unit = {}
 ) {
   val displaySettings = pageInfo.displaySettings
 
@@ -219,7 +222,10 @@ fun QuranPageWrapper(
       Color(brightness, brightness, brightness)
     } else {
       displaySettings.dayBackgroundColor?.let { Color(it) }
-    }
+    },
+    isHifzEnabled = isHifzEnabled,
+    isHifzSwipeEnabled = isHifzSwipeEnabled,
+    onHifzSwipe = onHifzSwipe
   )
 }
 

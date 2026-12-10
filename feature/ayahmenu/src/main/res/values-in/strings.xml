@@ -13,5 +13,8 @@
   <string name="ayahmenu_reading_bookmark_set">Letakkan di sini</string>
   <string name="ayahmenu_reading_bookmark_clear">Hapus</string>
   <string name="ayahmenu_other_reading_bookmarks">Penanda bacaan lainnya</string>
-  <string name="ayahmenu_collections">Koleksi</string>
+  <string name="ayahmenu_collections">Tambah ke Koleksi</string>
+  <string name="ayahmenu_add_to_hifz">Tambah ke Hifz</string>
+  <string name="ayahmenu_note">Catatan Tadabbur</string>
+  <string name="ayahmenu_similar_verses">Ayat Mutasyabihat</string>
 </resources>

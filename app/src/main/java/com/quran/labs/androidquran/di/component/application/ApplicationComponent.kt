@@ -26,6 +26,7 @@ import com.quran.labs.androidquran.ui.collection.CollectionDetailActivity
 import com.quran.labs.androidquran.ui.collection.CollectionReadingActivity
 import com.quran.labs.androidquran.ui.collection.CollectionsFragment
 import com.quran.labs.androidquran.ui.hafiz.HifzTrackerActivity
+import com.quran.labs.androidquran.ui.notes.AyahNotesActivity
 import com.quran.labs.androidquran.ui.TranslationManagerActivity
 import com.quran.labs.androidquran.ui.fragment.AddTagDialog
 import com.quran.labs.androidquran.ui.fragment.BookmarksFragment
@@ -88,6 +89,7 @@ interface ApplicationComponent : QuranApplicationComponent {
   fun inject(collectionDetailActivity: CollectionDetailActivity)
   fun inject(collectionReadingActivity: CollectionReadingActivity)
   fun inject(hifzTrackerActivity: HifzTrackerActivity)
+  fun inject(ayahNotesActivity: AyahNotesActivity)
 
   // fragments
   fun inject(bookmarksFragment: BookmarksFragment)

@@ -73,4 +73,27 @@ class HifzEntryDaoTest {
     dao.deleteEntry(ayahId)
     assertThat(dao.entries().map { it.id }).containsExactly(surahId)
   }
+
+  @Test
+  fun `add and query juz target entry`() = runTest {
+    val juzId = dao.addEntry(
+      title = "Juz 30",
+      targetType = HifzTargetType.JUZ,
+      start = SuraAyah(78, 1),
+      end = SuraAyah(114, 6),
+      startPage = 582,
+      endPage = 604,
+      status = HifzPageStatus.LEARNING
+    )
+
+    val loaded = dao.entry(juzId)!!
+    assertThat(loaded.targetType).isEqualTo(HifzTargetType.JUZ)
+    assertThat(loaded.start).isEqualTo(SuraAyah(78, 1))
+    assertThat(loaded.end).isEqualTo(SuraAyah(114, 6))
+    assertThat(loaded.startPage).isEqualTo(582)
+    assertThat(loaded.endPage).isEqualTo(604)
+
+    val covering600 = dao.entriesCoveringPageFlow(600).first()
+    assertThat(covering600.map { it.id }).containsExactly(juzId)
+  }
 }

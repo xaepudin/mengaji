@@ -102,7 +102,7 @@ jobs:
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_apk }}
         uses: actions/upload-artifact@v7
         with:
-          name: mengaji-release-apk
+          name: muroja-release-apk
           path: app/build/outputs/apk/madani/release/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -111,7 +111,7 @@ jobs:
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_bundle }}
         uses: actions/upload-artifact@v7
         with:
-          name: mengaji-release-aab
+          name: muroja-release-aab
           path: app/build/outputs/bundle/madaniRelease/*.aab
           if-no-files-found: error
           retention-days: 14

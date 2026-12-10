@@ -142,7 +142,11 @@ data class LineHifzConfig(
   val showAyahNumbers: Boolean = true,
   val firstWordsCount: Int = 0,
   val scopeStart: SuraAyah? = null,
-  val scopeEnd: SuraAyah? = null
+  val scopeEnd: SuraAyah? = null,
+  val coverStyleKey: String = "blank",
+  val shortPressStyleKey: String = "reveal",
+  val longPressStyleKey: String = "reveal",
+  val swipeEnabled: Boolean = true
 )
 
 data class LineHifzProgress(

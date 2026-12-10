@@ -1,6 +1,6 @@
-# Developing Mengaji
+# Developing Muroja
 
-Technical setup, testing, and release notes for building Mengaji from source.
+Technical setup, testing, and release notes for building Muroja from source.
 
 ## Build requirements
 
@@ -55,7 +55,7 @@ Configure these repository secrets to sign release artifacts:
 
 Without those secrets, the workflow still builds unsigned artifacts. The
 pipeline passes `-PdisableFirebase` so analytics and crash reporting remain
-disabled; register `com.xaepudin.mengaji` in your own Firebase project if you
+disabled; register `com.xaepudin.muroja` in your own Firebase project if you
 want them enabled.
 
 ## Phonetic search index

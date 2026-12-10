@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/surface"
+    android:orientation="vertical">
+
+  <LinearLayout
+      android:id="@+id/sura_filter_container"
+      android:layout_width="match_parent"
+      android:layout_height="44dp"
+      android:layout_marginStart="16dp"
+      android:layout_marginTop="10dp"
+      android:layout_marginEnd="16dp"
+      android:layout_marginBottom="4dp"
+      android:background="@drawable/ayah_search_result_background"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="12dp"
+      android:paddingEnd="4dp">
+
+    <ImageView
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_ayah_search"
+        app:tint="@color/sura_details_color" />
+
+    <EditText
+        android:id="@+id/sura_filter_input"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:background="@null"
+        android:hint="@string/sura_filter_hint"
+        android:imeOptions="actionSearch"
+        android:importantForAutofill="no"
+        android:inputType="text"
+        android:maxLines="1"
+        android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_hint_color"
+        android:textSize="14sp" />
+
+    <ImageButton
+        android:id="@+id/sura_filter_clear"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/hifz_filter_clear"
+        android:padding="8dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_hafiz_close"
+        android:visibility="gone"
+        app:tint="@color/sura_details_color" />
+
+  </LinearLayout>
+
+  <androidx.compose.ui.platform.ComposeView
+      android:id="@+id/khatam_plan_card"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content" />
+
+  <FrameLayout
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recycler_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:divider="@null"
+        android:dividerHeight="0dp"
+        android:paddingTop="2dp" />
+
+    <com.quran.labs.androidquran.view.FastScrollerView
+        android:id="@+id/fast_scroller"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <TextView
+        android:id="@+id/empty_list"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:padding="32dp"
+        android:text="@string/sura_filter_empty"
+        android:textColor="@color/sura_details_color"
+        android:textSize="14.5sp"
+        android:visibility="gone" />
+
+  </FrameLayout>
+
+</LinearLayout>

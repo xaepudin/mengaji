@@ -195,6 +195,13 @@ open class BookmarkPresenter @Inject internal constructor(
     requestData(false)
   }
 
+  fun ensureReadingBookmarksExpanded() {
+    if (isReadingBookmarksCollapsed) {
+      isReadingBookmarksCollapsed = false
+      quranSettings.setReadingBookmarksCollapsed(false)
+    }
+  }
+
   fun toggleHighlightsCollapsed() {
     isHighlightsCollapsed = !isHighlightsCollapsed
     quranSettings.setHighlightsCollapsed(isHighlightsCollapsed)

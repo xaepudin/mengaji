@@ -4,6 +4,9 @@
       android:id="@+id/action_open_entry"
       android:title="@string/collection_open_in_reader" />
   <item
+      android:id="@+id/action_add_entry_to_hifz"
+      android:title="@string/hifz_add_target" />
+  <item
       android:id="@+id/action_rename_entry"
       android:title="@string/collection_entry_edit" />
   <item

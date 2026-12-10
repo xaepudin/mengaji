@@ -14,6 +14,8 @@ import com.quran.data.model.AyahGlyph.AyahEndGlyph
 import com.quran.data.model.AyahGlyph.WordGlyph
 import com.quran.data.model.SuraAyah
 import com.quran.labs.androidquran.data.HafizCoverStyle
+import com.quran.labs.androidquran.data.HafizRevealStyle
+import com.quran.labs.androidquran.util.QuranSettings
 import com.quran.page.common.data.AyahBounds
 import com.quran.page.common.data.AyahCoordinates
 import com.quran.page.common.data.PageCoordinates
@@ -118,6 +120,80 @@ class HafizModeRenderingTest {
 
     assertThat(tintPixel).isNotEqualTo(Color.RED)
     assertThat(tintPixel).isNotEqualTo(blankPixel)
+  }
+
+  @Test
+  fun `blur cover style renders softened blurred content over hidden ayahs`() {
+    val imageView = imageView(ayahCoordinates())
+    imageView.setHafizModeEnabled(true, false, true, 0, HafizCoverStyle.BLANK)
+    val blankCovered = draw(imageView)
+    val blankPixel = pixelAt(blankCovered, 100, 100)
+
+    imageView.setHafizModeEnabled(true, false, true, 0, HafizCoverStyle.BLUR)
+    val blurCovered = draw(imageView)
+    val blurPixel = pixelAt(blurCovered, 100, 100)
+
+    // Blurred cover differs from both sharp uncovered text and blank paper
+    assertThat(blurPixel).isNotEqualTo(Color.RED)
+    assertThat(blurPixel).isNotEqualTo(blankPixel)
+    // Uncovered area outside the ayah stays sharp
+    assertThat(pixelAt(blurCovered, 10, 10)).isEqualTo(Color.RED)
+  }
+
+  @Test
+  fun `hafiz cover style preference persists tint and blur`() {
+    val settings = QuranSettings.getInstance(context)
+    settings.setHafizCoverStyle(HafizCoverStyle.SUBTLE_TINT.key)
+    assertThat(HafizCoverStyle.fromKey(settings.hafizCoverStyle)).isEqualTo(HafizCoverStyle.SUBTLE_TINT)
+
+    settings.setHafizCoverStyle(HafizCoverStyle.BLUR.key)
+    assertThat(HafizCoverStyle.fromKey(settings.hafizCoverStyle)).isEqualTo(HafizCoverStyle.BLUR)
+
+    settings.setHafizCoverStyle(HafizCoverStyle.BLANK.key)
+    assertThat(HafizCoverStyle.fromKey(settings.hafizCoverStyle)).isEqualTo(HafizCoverStyle.BLANK)
+  }
+
+  @Test
+  fun `peek long press temporarily reveals hidden ayah and re-covers on release`() {
+    val imageView = imageView(ayahCoordinates())
+    imageView.setHafizModeEnabled(true, false, true, 0, HafizCoverStyle.BLANK)
+
+    val before = draw(imageView)
+    assertThat(pixelAt(before, 100, 100)).isNotEqualTo(Color.RED)
+
+    imageView.revealHafizOnLongPress(1, 1, HafizRevealStyle.PEEK)
+    val whilePeeking = draw(imageView)
+    assertThat(pixelAt(whilePeeking, 100, 100)).isEqualTo(Color.RED)
+    // Reveal progress itself stays unchanged
+    assertThat(imageView.hafizProgress.revealedAyahs).isEqualTo(0)
+
+    imageView.stopHafizPeek()
+    val afterRelease = draw(imageView)
+    assertThat(pixelAt(afterRelease, 100, 100)).isNotEqualTo(Color.RED)
+  }
+
+  @Test
+  fun `peek long press in per-page mode peeks the first hidden ayah regardless of pressed ayah`() {
+    val twoAyahs = AyahCoordinates(
+      1,
+      mapOf(
+        "1:1" to listOf(AyahBounds(1, 1, RectF(10f, 10f, 190f, 70f))),
+        "1:2" to listOf(AyahBounds(2, 1, RectF(10f, 110f, 190f, 170f)))
+      ),
+      null
+    )
+    val imageView = imageView(twoAyahs)
+    imageView.setHafizModeEnabled(true, true, true, 0, HafizCoverStyle.BLANK)
+
+    // Press on ayah 1:2 while 1:1 is still the first hidden ayah -> 1:1 peeks, 1:2 stays covered
+    imageView.revealHafizOnLongPress(1, 2, HafizRevealStyle.PEEK)
+    val whilePeeking = draw(imageView)
+    assertThat(pixelAt(whilePeeking, 100, 40)).isEqualTo(Color.RED)
+    assertThat(pixelAt(whilePeeking, 100, 140)).isNotEqualTo(Color.RED)
+
+    imageView.stopHafizPeek()
+    val afterRelease = draw(imageView)
+    assertThat(pixelAt(afterRelease, 100, 40)).isNotEqualTo(Color.RED)
   }
 
   @Test

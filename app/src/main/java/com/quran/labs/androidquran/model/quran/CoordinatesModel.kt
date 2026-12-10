@@ -2,15 +2,23 @@ package com.quran.labs.androidquran.model.quran
 
 import android.graphics.RectF
 import androidx.core.graphics.plus
+import com.quran.data.core.QuranInfo
 import com.quran.data.di.ActivityScope
+import com.quran.data.model.SuraAyah
 import com.quran.data.source.PageProvider
 import com.quran.labs.androidquran.data.AyahInfoDatabaseProvider
+import com.quran.labs.androidquran.model.translation.ArabicDatabaseUtils
+import com.quran.labs.androidquran.util.QuranFileUtils
+import com.quran.labs.androidquran.util.QuranScreenInfo
+import com.quran.labs.androidquran.view.HafizRevealBounds
+import com.quran.labs.androidquran.view.ImageWordBoundsEstimator
 import com.quran.page.common.data.AyahBounds
 import com.quran.page.common.data.AyahCoordinates
 import com.quran.page.common.data.PageCoordinates
 import dev.zacsweers.metro.Inject
 import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.schedulers.Schedulers
+import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -18,7 +26,11 @@ import kotlin.math.min
 @ActivityScope
 class CoordinatesModel @Inject internal constructor(
   private val ayahInfoDatabaseProvider: AyahInfoDatabaseProvider,
-  private val pageProvider: PageProvider
+  private val pageProvider: PageProvider,
+  private val arabicDatabaseUtils: ArabicDatabaseUtils,
+  private val quranInfo: QuranInfo,
+  private val quranFileUtils: QuranFileUtils,
+  private val quranScreenInfo: QuranScreenInfo
 ) : CoordinatesModelInterface {
   override fun getPageCoordinates(wantPageBounds: Boolean, vararg pages: Int): Observable<PageCoordinates> {
     val database = ayahInfoDatabaseProvider.getAyahInfoHandler()
@@ -63,13 +75,50 @@ class CoordinatesModel @Inject internal constructor(
         normalizedMap[key] = normalizeAyahBounds(normalBounds)
       }
     }
+    val effectiveWordCoordinates = if (
+      ayahCoordinates.glyphCoordinates != null ||
+      HafizRevealBounds.hasWordLevelRows(ayahCoordinates.wordCoordinates)
+    ) {
+      ayahCoordinates.wordCoordinates
+    } else {
+      estimateImageWordCoordinates(ayahCoordinates.page, normalizedMap)
+    }
     return AyahCoordinates(
       ayahCoordinates.page,
       normalizedMap,
       ayahCoordinates.glyphCoordinates,
       ayahLineCoordinates,
       pageProvider.ayahUnderlineRaiseRatio(),
-      ayahCoordinates.wordCoordinates
+      effectiveWordCoordinates
+    )
+  }
+
+  private fun estimateImageWordCoordinates(
+    page: Int,
+    normalizedMap: Map<String, List<AyahBounds>>
+  ): Map<String, List<AyahBounds>> {
+    if (normalizedMap.isEmpty() || !quranInfo.isValidPage(page)) {
+      return emptyMap()
+    }
+    val range = quranInfo.getVerseRangeForPage(page)
+    val startAyah = SuraAyah(range.startSura, range.startAyah)
+    val endAyah = SuraAyah(range.endingSura, range.endingAyah)
+    val verses = arabicDatabaseUtils.readRawVersesSync(startAyah, endAyah)
+    val firstContinued = page > 1 && quranInfo.getVerseRangeForPage(page - 1).let { prev ->
+      prev.endingSura == startAyah.sura && prev.endingAyah == startAyah.ayah
+    }
+    val lastContinues = page < quranInfo.numberOfPages && quranInfo.getVerseRangeForPage(page + 1).let { next ->
+      next.startSura == endAyah.sura && next.startAyah == endAyah.ayah
+    }
+    val imageDir = quranFileUtils.getQuranImagesDirectory(quranScreenInfo.widthParam)
+    val pageFile = File(imageDir, QuranFileUtils.getPageFileName(page))
+    val inkProfiles = ImageWordBoundsEstimator.computeLineInkProfiles(pageFile, normalizedMap)
+    return ImageWordBoundsEstimator.estimate(
+      ayahCoordinates = normalizedMap,
+      verses = verses,
+      lineInkProfiles = inkProfiles,
+      firstAyahContinuedFromPrevPage = firstContinued,
+      lastAyahContinuesToNextPage = lastContinues
     )
   }
 

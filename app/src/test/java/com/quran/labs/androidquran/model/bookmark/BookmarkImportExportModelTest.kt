@@ -34,9 +34,12 @@ import com.quran.mobile.bookmark.importdata.MobileSyncImporter
 import com.quran.mobile.bookmark.model.ReadingBookmarkPageMapper
 import com.quran.data.model.highlight.HighlightColor
 import com.quran.mobile.collection.AyahCollectionDao
+import com.quran.mobile.collection.AyahNoteDao
 import com.quran.mobile.collection.CollectionsDatabase
+import com.quran.mobile.collection.HifzEntryDao
 import com.quran.mobile.collection.HifzProgressDao
 import com.quran.mobile.collection.model.HifzPageStatus
+import com.quran.mobile.collection.model.HifzTargetType
 import com.quran.mobile.bookmark.time.DefaultMobileSyncTimestampProvider
 import io.reactivex.rxjava3.observers.TestObserver
 import app.cash.sqldelight.db.SqlDriver
@@ -72,6 +75,8 @@ class BookmarkImportExportModelTest {
   private lateinit var collectionDriver: SqlDriver
   private lateinit var collectionDao: AyahCollectionDao
   private lateinit var hifzProgressDao: HifzProgressDao
+  private lateinit var hifzEntryDao: HifzEntryDao
+  private lateinit var ayahNoteDao: AyahNoteDao
   private lateinit var bookmarkImportExportModel: BookmarkImportExportModel
 
   @Before
@@ -90,6 +95,8 @@ class BookmarkImportExportModelTest {
     val collectionsDb = CollectionsDatabase(collectionDriver)
     collectionDao = AyahCollectionDao(collectionsDb)
     hifzProgressDao = HifzProgressDao(collectionsDb)
+    hifzEntryDao = HifzEntryDao(collectionsDb)
+    ayahNoteDao = AyahNoteDao(collectionsDb)
     clearFileProviderCache()
     val pageMapper = ReadingBookmarkPageMapper(
       settings = settings,
@@ -109,7 +116,9 @@ class BookmarkImportExportModelTest {
       ),
       mobileSyncImporter,
       collectionDao,
-      hifzProgressDao
+      hifzProgressDao,
+      hifzEntryDao,
+      ayahNoteDao
     )
   }
 
@@ -645,6 +654,56 @@ class BookmarkImportExportModelTest {
     val restoredPage = runBlocking { hifzProgressDao.page(591) }
     assertThat(restoredPage?.status).isEqualTo(HifzPageStatus.MEMORIZED)
     assertThat(restoredPage?.strength).isEqualTo(3)
+  }
+
+  @Test
+  fun testExportImportRoundTripRestoresHifzEntriesIdempotently() {
+    val t0 = 1_700_000_000_000L
+    val entryId = runBlocking {
+      val id = hifzEntryDao.addEntry(
+        title = "Juz 30",
+        targetType = HifzTargetType.JUZ,
+        start = SuraAyah(78, 1),
+        end = SuraAyah(114, 6),
+        startPage = 582,
+        endPage = 604,
+        status = HifzPageStatus.LEARNING,
+        note = "Night muraja'ah",
+        nowMillis = t0
+      )
+      hifzEntryDao.logReview(id, strength = 3, nowMillis = t0 + 5_000L)
+      id
+    }
+
+    val exportObserver = TestObserver<Uri>()
+    bookmarkImportExportModel.exportBookmarksObservable().subscribe(exportObserver)
+    BaseTestExtension.awaitTerminalEvent(exportObserver)
+    exportObserver.assertNoErrors()
+
+    val exportedData = backupFile().source().buffer().use { source ->
+      BookmarkJsonModel().fromJson(source)
+    }
+    assertThat(exportedData.hifzEntries).hasSize(1)
+    assertThat(exportedData.hifzEntries.single().title).isEqualTo("Juz 30")
+    assertThat(exportedData.hifzEntries.single().targetType).isEqualTo("JUZ")
+
+    runBlocking { hifzEntryDao.deleteEntry(entryId) }
+    assertThat(runBlocking { hifzEntryDao.entries() }).isEmpty()
+
+    importData(exportedData)
+    val restored = runBlocking { hifzEntryDao.entries() }.single()
+    assertThat(restored.title).isEqualTo("Juz 30")
+    assertThat(restored.targetType).isEqualTo(HifzTargetType.JUZ)
+    assertThat(restored.start).isEqualTo(SuraAyah(78, 1))
+    assertThat(restored.end).isEqualTo(SuraAyah(114, 6))
+    assertThat(restored.status).isEqualTo(HifzPageStatus.MEMORIZED)
+    assertThat(restored.strength).isEqualTo(3)
+    assertThat(restored.reviewCount).isEqualTo(1)
+    assertThat(restored.note).isEqualTo("Night muraja'ah")
+
+    // Re-importing the same backup must not create duplicates
+    importData(exportedData)
+    assertThat(runBlocking { hifzEntryDao.entries() }).hasSize(1)
   }
 
   @Test
