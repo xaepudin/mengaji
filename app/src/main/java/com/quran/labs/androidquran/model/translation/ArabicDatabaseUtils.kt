@@ -59,7 +59,18 @@ open class ArabicDatabaseUtils @Inject internal constructor(
   fun getVerses(start: SuraAyah, end: SuraAyah): Single<List<QuranText>> =
     Single.fromCallable { queryVerses(start, end) }.subscribeOn(Schedulers.io())
 
-  private fun queryVerses(start: SuraAyah, end: SuraAyah): List<QuranText> {
+  /**
+   * Synchronously reads raw verse texts in `[start, end]` without auto-prepending Basmallah to
+   * ayah 1, matching the text rendered inside each ayah's bounds on mushaf pages.
+   */
+  fun readRawVersesSync(start: SuraAyah, end: SuraAyah): List<QuranText> =
+    queryVerses(start, end, includeSyntheticBasmallah = false)
+
+  private fun queryVerses(
+    start: SuraAyah,
+    end: SuraAyah,
+    includeSyntheticBasmallah: Boolean = true
+  ): List<QuranText> {
     val verses: MutableList<QuranText> = ArrayList()
     var cursor: Cursor? = null
     try {
@@ -72,7 +83,10 @@ open class ArabicDatabaseUtils @Inject internal constructor(
         val sura = cursor.getInt(1)
         val ayah = cursor.getInt(2)
         val extra =
-          if (!QuranFileConstants.ARABIC_SHARE_TEXT_HAS_BASMALLAH && ayah == 1 && sura != 9 && sura != 1) {
+          if (includeSyntheticBasmallah &&
+            !QuranFileConstants.ARABIC_SHARE_TEXT_HAS_BASMALLAH &&
+            ayah == 1 && sura != 9 && sura != 1
+          ) {
             AR_BASMALLAH + " "
           } else {
             ""

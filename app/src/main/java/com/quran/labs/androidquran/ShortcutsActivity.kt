@@ -66,11 +66,11 @@ class ShortcutsActivity : AppCompatActivity() {
   }
 
   companion object {
-    const val ACTION_JUMP_TO_LATEST = "com.xaepudin.mengaji.last_page"
-    const val ACTION_JUMP_TO = "com.xaepudin.mengaji.jump_to"
-    const val ACTION_SEARCH = "com.xaepudin.mengaji.search"
-    const val ACTION_HIFZ_MODE = "com.xaepudin.mengaji.hifz_mode"
-    const val ACTION_COLLECTIONS = "com.xaepudin.mengaji.collections"
+    const val ACTION_JUMP_TO_LATEST = "com.xaepudin.muroja.last_page"
+    const val ACTION_JUMP_TO = "com.xaepudin.muroja.jump_to"
+    const val ACTION_SEARCH = "com.xaepudin.muroja.search"
+    const val ACTION_HIFZ_MODE = "com.xaepudin.muroja.hifz_mode"
+    const val ACTION_COLLECTIONS = "com.xaepudin.muroja.collections"
 
     private const val JUMP_TO_LATEST_SHORTCUT_NAME = "lastPage"
     private const val JUMP_TO_SHORTCUT_NAME = "jumpTo"

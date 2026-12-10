@@ -50,6 +50,21 @@ class QuranNavigator @Inject constructor(
     }
   }
 
+  fun jumpToKhatam(
+    page: Int,
+    showTranslation: Boolean? = null
+  ) {
+    val intent = intentFor(Page(page), showTranslation).apply {
+      putExtra(PagerActivity.EXTRA_KHATAM_SESSION, true)
+    }
+    suggestedReadingBookmark.onJump(Page(page), null)
+    if (context is PagerActivity) {
+      context.onNewIntent(intent)
+    } else {
+      context.startActivity(intent)
+    }
+  }
+
   fun jumpToHifzPractice(
     start: SuraAyah,
     end: SuraAyah,

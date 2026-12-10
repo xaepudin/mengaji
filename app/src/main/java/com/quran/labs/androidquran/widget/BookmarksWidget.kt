@@ -15,7 +15,7 @@ import com.quran.labs.androidquran.ayahsearch.AyahSearchActivity
 import dev.zacsweers.metro.Inject
 
 /**
- * Widget that displays Mengaji's Collections and Bookmarks along with quick-launch actions.
+ * Widget that displays Muroja's Collections and Bookmarks along with quick-launch actions.
  */
 class BookmarksWidget : AppWidgetProvider() {
 

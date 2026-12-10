@@ -9,7 +9,10 @@ enum class HafizRevealStyle(val key: String) {
   WORD_BY_WORD("word"),
 
   /** Reveal word by word while the finger is held down. */
-  WORD_BY_WORD_CONTINUOUS("continuous");
+  WORD_BY_WORD_CONTINUOUS("continuous"),
+
+  /** Temporarily reveal while held and automatically re-cover when the finger lifts. */
+  PEEK("peek");
 
   companion object {
     @JvmStatic

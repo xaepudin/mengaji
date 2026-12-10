@@ -332,10 +332,11 @@ class AyahTrackerPresenter @Inject constructor(
       (eventType == SINGLE_TAP && hasSelection && !readingEventPresenter.isDetailsPanelOpen)
     ) {
       endAyahMode()
-    } else if ((eventType == LONG_PRESS_DRAG || eventType == LONG_PRESS_END) &&
-      !isHafizModeEnabled()
-    ) {
-      handleLongPress(event, eventType, page)
+    } else if (eventType == LONG_PRESS_DRAG || eventType == LONG_PRESS_END) {
+      if (!isHafizModeEnabled()) {
+        handleLongPress(event, eventType, page)
+      }
+      // In hafiz mode, drag/release after long press must not fall through to onClick()
     } else if (eventType == LONG_PRESS && isHafizModeEnabled()) {
       // in hafiz mode a long press applies the configured long press action instead of selecting
       handleHafizLongPress(page, event)
@@ -383,9 +384,13 @@ class AyahTrackerPresenter @Inject constructor(
     val item = items.firstOrNull {
       it.page == page && it.isPointOnPage(page, event.x, event.y)
     } ?: return
-    val ayah = item.getAyahForPosition(page, event.x, event.y) ?: return
     val style = HafizRevealStyle.fromKey(quranSettings.hafizLongPressStyle)
-    item.revealHafizAyahOnLongPress(page, ayah.sura, ayah.ayah, style)
+    val ayah = item.getAyahForPosition(page, event.x, event.y)
+    if (ayah != null) {
+      item.revealHafizAyahOnLongPress(page, ayah.sura, ayah.ayah, style)
+    } else if (isHafizPerPage() && style == HafizRevealStyle.PEEK) {
+      item.revealHafizAyahOnLongPress(page, 0, 0, style)
+    }
   }
 
   private fun isHafizPerPage(): Boolean =

@@ -13,7 +13,7 @@ import com.quran.labs.androidquran.ShortcutsActivity
 import com.quran.labs.androidquran.ayahsearch.AyahSearchActivity
 
 /**
- * Widget that displays quick-launch buttons for Mengaji's core actions:
+ * Widget that displays quick-launch buttons for Muroja's core actions:
  * - opening the app
  * - unified phonetic & translation search
  * - jumping to the most recent page

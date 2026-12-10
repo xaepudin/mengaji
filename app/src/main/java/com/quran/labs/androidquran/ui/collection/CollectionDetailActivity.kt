@@ -11,7 +11,10 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.PopupMenu
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
@@ -36,6 +39,7 @@ import com.quran.labs.androidquran.presenter.data.ReaderReadinessTracker
 import com.quran.labs.androidquran.ui.helpers.QuranNavigator
 import com.quran.labs.androidquran.util.QuranSettings
 import com.quran.mobile.collection.AyahCollectionDao
+import com.quran.mobile.collection.HifzEntryDao
 import com.quran.mobile.collection.model.AyahCollection
 import com.quran.mobile.collection.model.AyahCollectionEntry
 import dev.zacsweers.metro.Inject
@@ -49,6 +53,7 @@ import kotlinx.coroutines.launch
 class CollectionDetailActivity : AppCompatActivity() {
 
   @Inject lateinit var collectionDao: AyahCollectionDao
+  @Inject lateinit var hifzEntryDao: HifzEntryDao
   @Inject lateinit var quranInfo: QuranInfo
   @Inject lateinit var quranDisplayData: QuranDisplayData
   @Inject lateinit var quranNavigatorFactory: QuranNavigator.Factory
@@ -63,13 +68,22 @@ class CollectionDetailActivity : AppCompatActivity() {
   private lateinit var noteBanner: TextView
   private lateinit var summaryCard: View
   private lateinit var summaryStats: TextView
+  private lateinit var summarySubtitle: TextView
+  private lateinit var sortAction: View
+  private lateinit var sortIcon: ImageView
+  private lateinit var sortLabel: TextView
+  private lateinit var readButton: View
   private lateinit var emptyView: View
   private lateinit var addFab: FloatingActionButton
   private lateinit var itemTouchHelper: ItemTouchHelper
   private var collectionId: Long = -1
   private var collection: AyahCollection? = null
+  private var rawEntries: List<AyahCollectionEntry> = emptyList()
+  private var currentSort: CollectionEntrySort = CollectionEntrySort.MANUAL
+  private var isReorderMode = false
   private var isDragging = false
   private var didMoveDuringDrag = false
+  private lateinit var reorderBackCallback: OnBackPressedCallback
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -93,8 +107,22 @@ class CollectionDetailActivity : AppCompatActivity() {
     noteBanner = findViewById(R.id.collection_note_banner)
     summaryCard = findViewById(R.id.collection_summary_card)
     summaryStats = findViewById(R.id.collection_summary_stats)
+    summarySubtitle = findViewById(R.id.collection_summary_subtitle)
+    sortAction = findViewById(R.id.collection_sort_action)
+    sortIcon = findViewById(R.id.collection_sort_icon)
+    sortLabel = findViewById(R.id.collection_sort_label)
+    readButton = findViewById(R.id.collection_summary_read)
     emptyView = findViewById(R.id.empty_entries)
     addFab = findViewById(R.id.add_entry_fab)
+
+    currentSort = CollectionEntrySort.fromKey(quranSettings.getCollectionSortOrder(collectionId))
+
+    reorderBackCallback = object : OnBackPressedCallback(false) {
+      override fun handleOnBackPressed() {
+        setReorderMode(false)
+      }
+    }
+    onBackPressedDispatcher.addCallback(this, reorderBackCallback)
 
     noteBanner.setOnClickListener {
       collection?.let {
@@ -102,7 +130,8 @@ class CollectionDetailActivity : AppCompatActivity() {
       }
     }
 
-    findViewById<View>(R.id.collection_summary_read).setOnClickListener {
+    sortAction.setOnClickListener { showSortMenu(it) }
+    readButton.setOnClickListener {
       startActivity(CollectionReadingActivity.intent(this, collectionId))
     }
     findViewById<View>(R.id.empty_add_entry_button).setOnClickListener {
@@ -116,6 +145,9 @@ class CollectionDetailActivity : AppCompatActivity() {
       quranInfo = quranInfo,
       quranDisplayData = quranDisplayData,
       onClick = ::openEntry,
+      onAddToHifz = { entry ->
+        CollectionToHifz.addEntry(this, quranInfo, hifzEntryDao, entry)
+      },
       onRename = { entry ->
         CollectionDialogs.showRenameEntry(this, collectionDao, entry)
       },
@@ -160,6 +192,16 @@ class CollectionDetailActivity : AppCompatActivity() {
     }
 
     observeCollection()
+    updateSortUi()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    val persistedSort = CollectionEntrySort.fromKey(quranSettings.getCollectionSortOrder(collectionId))
+    if (persistedSort != currentSort && !isReorderMode) {
+      currentSort = persistedSort
+      applySortAndRender()
+    }
   }
 
   override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -168,10 +210,42 @@ class CollectionDetailActivity : AppCompatActivity() {
     return true
   }
 
+  override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+    menu.findItem(R.id.action_done_reorder)?.isVisible = isReorderMode
+    menu.findItem(R.id.action_read_collection)?.isVisible = !isReorderMode && rawEntries.isNotEmpty()
+    menu.findItem(R.id.action_reorder_entries)?.isVisible = !isReorderMode && rawEntries.size >= 2
+    menu.findItem(R.id.action_add_all_to_hifz)?.isVisible = !isReorderMode && rawEntries.isNotEmpty()
+    menu.findItem(R.id.action_rename_collection)?.isVisible = !isReorderMode
+    menu.findItem(R.id.action_pin_collection)?.isVisible = !isReorderMode
+    menu.findItem(R.id.action_delete_collection)?.isVisible = !isReorderMode
+    return super.onPrepareOptionsMenu(menu)
+  }
+
   override fun onOptionsItemSelected(item: MenuItem): Boolean {
     return when (item.itemId) {
       android.R.id.home -> {
-        finish()
+        if (isReorderMode) {
+          setReorderMode(false)
+        } else {
+          finish()
+        }
+        true
+      }
+
+      R.id.action_done_reorder -> {
+        setReorderMode(false)
+        true
+      }
+
+      R.id.action_reorder_entries -> {
+        enterReorderMode()
+        true
+      }
+
+      R.id.action_add_all_to_hifz -> {
+        collection?.let {
+          CollectionToHifz.addCollection(this, quranInfo, collectionDao, hifzEntryDao, it)
+        }
         true
       }
 
@@ -237,14 +311,127 @@ class CollectionDetailActivity : AppCompatActivity() {
         }
         launch {
           collectionDao.entriesFlow(collectionId).collect { entries ->
+            rawEntries = entries
+            if (isReorderMode && entries.size < 2) {
+              setReorderMode(false)
+            }
             if (!isDragging) {
-              adapter.submitList(entries)
+              applySortAndRender()
             }
             updateSummary(entries)
+            invalidateOptionsMenu()
           }
         }
       }
     }
+  }
+
+  private fun applySortAndRender() {
+    val displayed = sortCollectionEntries(rawEntries, currentSort)
+    adapter.submitList(displayed)
+    updateSortUi()
+  }
+
+  private fun updateSortUi() {
+    val showSort = !isReorderMode && rawEntries.size >= 2
+    sortAction.visibility = if (showSort) View.VISIBLE else View.GONE
+    readButton.visibility = if (!isReorderMode) View.VISIBLE else View.GONE
+    summarySubtitle.visibility = if (isReorderMode) View.VISIBLE else View.GONE
+    addFab.visibility = if (isReorderMode) View.GONE else View.VISIBLE
+
+    val labelRes = when (currentSort) {
+      CollectionEntrySort.MANUAL -> R.string.collection_sort_manual_short
+      CollectionEntrySort.LOCATION_ASC -> R.string.collection_sort_location_asc_short
+      CollectionEntrySort.LOCATION_DESC -> R.string.collection_sort_location_desc_short
+    }
+    sortLabel.setText(labelRes)
+    val tintColor = ContextCompat.getColor(
+      this,
+      if (currentSort == CollectionEntrySort.MANUAL) {
+        R.color.sura_details_color
+      } else {
+        R.color.accent_navy_gold
+      }
+    )
+    sortLabel.setTextColor(tintColor)
+    sortIcon.setColorFilter(tintColor)
+  }
+
+  private fun showSortMenu(anchor: View) {
+    val popup = PopupMenu(this, anchor)
+    val menu = popup.menu
+    menu.add(0, MENU_SORT_MANUAL, 0, R.string.collection_sort_manual).apply {
+      isCheckable = true
+      isChecked = currentSort == CollectionEntrySort.MANUAL
+    }
+    menu.add(0, MENU_SORT_LOCATION_ASC, 1, R.string.collection_sort_location_asc).apply {
+      isCheckable = true
+      isChecked = currentSort == CollectionEntrySort.LOCATION_ASC
+    }
+    menu.add(0, MENU_SORT_LOCATION_DESC, 2, R.string.collection_sort_location_desc).apply {
+      isCheckable = true
+      isChecked = currentSort == CollectionEntrySort.LOCATION_DESC
+    }
+    menu.setGroupCheckable(0, true, true)
+    if (rawEntries.size >= 2) {
+      menu.add(1, MENU_REORDER_MANUALLY, 3, R.string.collection_reorder_action)
+    }
+    popup.setOnMenuItemClickListener { item ->
+      when (item.itemId) {
+        MENU_SORT_MANUAL -> {
+          selectSort(CollectionEntrySort.MANUAL)
+          true
+        }
+
+        MENU_SORT_LOCATION_ASC -> {
+          selectSort(CollectionEntrySort.LOCATION_ASC)
+          true
+        }
+
+        MENU_SORT_LOCATION_DESC -> {
+          selectSort(CollectionEntrySort.LOCATION_DESC)
+          true
+        }
+
+        MENU_REORDER_MANUALLY -> {
+          enterReorderMode()
+          true
+        }
+
+        else -> false
+      }
+    }
+    popup.show()
+  }
+
+  private fun selectSort(sort: CollectionEntrySort) {
+    if (sort == currentSort) return
+    currentSort = sort
+    quranSettings.setCollectionSortOrder(collectionId, sort.name)
+    applySortAndRender()
+  }
+
+  private fun enterReorderMode() {
+    if (rawEntries.size < 2) return
+    if (currentSort != CollectionEntrySort.MANUAL) {
+      // Seed manual order from the currently sorted list so reordering feels seamless
+      val currentVisibleIds = adapter.currentIds()
+      currentSort = CollectionEntrySort.MANUAL
+      quranSettings.setCollectionSortOrder(collectionId, CollectionEntrySort.MANUAL.name)
+      lifecycleScope.launch {
+        collectionDao.reorderEntries(currentVisibleIds)
+      }
+    }
+    setReorderMode(true)
+  }
+
+  private fun setReorderMode(enabled: Boolean) {
+    if (isReorderMode == enabled) return
+    isReorderMode = enabled
+    reorderBackCallback.isEnabled = enabled
+    adapter.reorderMode = enabled
+    updateSortUi()
+    invalidateOptionsMenu()
   }
 
   private fun updateSummary(entries: List<AyahCollectionEntry>) {
@@ -289,7 +476,17 @@ class CollectionDetailActivity : AppCompatActivity() {
       ItemTouchHelper.UP or ItemTouchHelper.DOWN,
       ItemTouchHelper.START or ItemTouchHelper.END
     ) {
-      override fun isLongPressDragEnabled(): Boolean = true
+      override fun isLongPressDragEnabled(): Boolean = isReorderMode
+
+      override fun getDragDirs(
+        recyclerView: RecyclerView,
+        viewHolder: RecyclerView.ViewHolder
+      ): Int = if (isReorderMode) ItemTouchHelper.UP or ItemTouchHelper.DOWN else 0
+
+      override fun getSwipeDirs(
+        recyclerView: RecyclerView,
+        viewHolder: RecyclerView.ViewHolder
+      ): Int = if (isReorderMode) 0 else ItemTouchHelper.START or ItemTouchHelper.END
 
       override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
         super.onSelectedChanged(viewHolder, actionState)
@@ -448,6 +645,10 @@ class CollectionDetailActivity : AppCompatActivity() {
 
   companion object {
     private const val EXTRA_COLLECTION_ID = "collection_id"
+    private const val MENU_SORT_MANUAL = 1
+    private const val MENU_SORT_LOCATION_ASC = 2
+    private const val MENU_SORT_LOCATION_DESC = 3
+    private const val MENU_REORDER_MANUALLY = 4
 
     fun intent(context: Context, collectionId: Long): Intent {
       return Intent(context, CollectionDetailActivity::class.java)

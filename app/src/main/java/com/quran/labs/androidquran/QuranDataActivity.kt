@@ -592,7 +592,7 @@ class QuranDataActivity : AppCompatActivity(), SimpleDownloadListener, OnRequest
 
   companion object {
     const val ACTION_OPEN_PAGE = "com.quran.labs.androidquran.open_page"
-    const val ACTION_OPEN_COLLECTION = "com.xaepudin.mengaji.open_collection"
+    const val ACTION_OPEN_COLLECTION = "com.xaepudin.muroja.open_collection"
     const val EXTRA_COLLECTION_ID = "collection_id"
     const val PAGES_DOWNLOAD_KEY = "PAGES_DOWNLOAD_KEY"
     private const val REQUEST_POST_NOTIFICATION_PERMISSIONS = 1

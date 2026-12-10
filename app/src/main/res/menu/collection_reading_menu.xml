@@ -2,15 +2,23 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
   <item
+      android:id="@+id/action_play_collection"
+      android:icon="@drawable/ic_play_arrow_24"
+      android:title="@string/collection_reading_play"
+      app:showAsAction="always" />
+  <item
       android:id="@+id/action_toggle_hifz"
+      android:icon="@drawable/ic_hafiz_mode"
       android:title="@string/collection_reading_hifz"
-      app:showAsAction="never" />
+      app:showAsAction="always" />
   <item
-      android:id="@+id/action_toggle_translation"
-      android:title="@string/collection_reading_hide_translation"
-      app:showAsAction="never" />
+      android:id="@+id/action_jump_entry"
+      android:icon="@drawable/ic_toc_24"
+      android:title="@string/collection_reading_jump_entry"
+      app:showAsAction="always" />
   <item
-      android:id="@+id/action_toggle_continuous"
-      android:title="@string/collection_reading_show_continuous"
-      app:showAsAction="never" />
+      android:id="@+id/action_reading_options"
+      android:icon="@drawable/ic_hafiz_tune"
+      android:title="@string/collection_reading_display_settings"
+      app:showAsAction="always" />
 </menu>

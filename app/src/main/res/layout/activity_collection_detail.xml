@@ -67,12 +67,48 @@
           android:textStyle="bold" />
 
       <TextView
+          android:id="@+id/collection_summary_subtitle"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:layout_marginTop="2dp"
           android:text="@string/collection_reorder_hint"
           android:textColor="@color/sura_details_color"
-          android:textSize="12sp" />
+          android:textSize="12sp"
+          android:visibility="gone" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/collection_sort_action"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:layout_marginStart="6dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+
+      <ImageView
+          android:id="@+id/collection_sort_icon"
+          android:layout_width="16dp"
+          android:layout_height="16dp"
+          android:contentDescription="@null"
+          android:src="@drawable/ic_sort_24"
+          app:tint="@color/sura_details_color" />
+
+      <TextView
+          android:id="@+id/collection_sort_label"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginStart="4dp"
+          android:singleLine="true"
+          android:text="@string/collection_sort_manual_short"
+          android:textColor="@color/sura_details_color"
+          android:textSize="12.5sp"
+          android:textStyle="bold" />
 
     </LinearLayout>
 

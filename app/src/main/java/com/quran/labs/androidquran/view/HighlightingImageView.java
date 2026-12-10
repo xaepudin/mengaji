@@ -11,6 +11,7 @@ import android.animation.Animator;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorMatrixColorFilter;
@@ -18,8 +19,11 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Paint.Align;
 import android.graphics.Paint.FontMetrics;
+import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Region;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Handler;
@@ -103,10 +107,17 @@ public class HighlightingImageView extends AppCompatImageView {
   private boolean hafizCoversDirty = true;
   private final RectF hafizCoverRect = new RectF();
   private final Paint hafizTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint hafizBlurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+  private final Paint hafizBlurVeilPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Path hafizBlurClipPath = new Path();
+  private final Matrix hafizBlurMatrix = new Matrix();
+  private Bitmap cachedHafizBlurredBitmap = null;
+  private Drawable cachedHafizBlurredSourceDrawable = null;
   private float hafizTintCornerRadiusPx = 0f;
   private float hafizTintVerticalInsetPx = 0f;
   private final Handler hafizHandler = new Handler(Looper.getMainLooper());
   private Runnable hafizContinuousRunnable = null;
+  private String hafizPeekingAyahKey = null;
   private OnHafizProgressChangedListener hafizProgressListener = null;
 
   private boolean isNightMode;
@@ -315,6 +326,7 @@ public class HighlightingImageView extends AppCompatImageView {
     hafizHiddenAyahs.clear();
     hafizRevealedWords.clear();
     hafizPageRevealedWords = 0;
+    hafizPeekingAyahKey = null;
     if (hafizModeEnabled) {
       if (hafizFirstWordsCount > 0) {
         applyHafizFirstWords();
@@ -368,6 +380,7 @@ public class HighlightingImageView extends AppCompatImageView {
     hafizHiddenAyahs.clear();
     hafizRevealedWords.clear();
     hafizPageRevealedWords = 0;
+    hafizPeekingAyahKey = null;
     stopHafizContinuousReveal();
     if (enabled) {
       if (firstWordsCount > 0) {
@@ -509,8 +522,14 @@ public class HighlightingImageView extends AppCompatImageView {
     if (!hafizModeEnabled) {
       return;
     }
+    if (style == HafizRevealStyle.PEEK) {
+      startHafizPeek(sura, ayah);
+      performHafizHaptic();
+      return;
+    }
     clearHafizFirstWordsBaseline();
     stopHafizContinuousReveal();
+    stopHafizPeek();
     if (style == HafizRevealStyle.WORD_BY_WORD_CONTINUOUS) {
       startHafizContinuousReveal(sura, ayah);
     } else if (hafizPerPage) {
@@ -521,6 +540,59 @@ public class HighlightingImageView extends AppCompatImageView {
       toggleAyahVisibility(sura, ayah);
     }
     performHafizHaptic();
+  }
+
+  /**
+   * Temporarily reveals an ayah while the finger is held down, without altering reveal progress.
+   * In per-page mode this always peeks the first hidden ayah; in per-ayah mode it peeks the
+   * chosen (pressed) ayah.
+   */
+  public void startHafizPeek(int sura, int ayah) {
+    if (!hafizModeEnabled) {
+      return;
+    }
+    stopHafizContinuousReveal();
+    final HafizPageIndex index = hafizPageIndex;
+    if (index == null || index.getEntries().isEmpty()) {
+      return;
+    }
+    String targetKey = null;
+    if (hafizPerPage) {
+      final List<HafizPageIndex.AyahEntry> entries = index.getEntries();
+      for (int i = 0; i < entries.size(); i++) {
+        final HafizPageIndex.AyahEntry entry = entries.get(i);
+        final int total = entry.wordCount(hafizShowAyahNumbers);
+        if (total <= 0) {
+          continue;
+        }
+        final int revealed = getHafizRevealedWords(entry.getSuraAyah().sura, entry.getSuraAyah().ayah);
+        if (revealed < total) {
+          targetKey = entry.getKey();
+          break;
+        }
+      }
+    } else if (sura > 0 && ayah > 0) {
+      final HafizPageIndex.AyahEntry entry = index.entry(sura, ayah);
+      if (entry != null) {
+        final int total = entry.wordCount(hafizShowAyahNumbers);
+        final int revealed = getHafizRevealedWords(sura, ayah);
+        if (total <= 0 || revealed < total) {
+          targetKey = entry.getKey();
+        }
+      }
+    }
+    if (targetKey != null && !targetKey.equals(hafizPeekingAyahKey)) {
+      hafizPeekingAyahKey = targetKey;
+      invalidateHafizCovers();
+    }
+  }
+
+  /** Re-covers the peeked ayah when the finger lifts. */
+  public void stopHafizPeek() {
+    if (hafizPeekingAyahKey != null) {
+      hafizPeekingAyahKey = null;
+      invalidateHafizCovers();
+    }
   }
 
   /**
@@ -956,7 +1028,9 @@ public class HighlightingImageView extends AppCompatImageView {
 
   private void updateHafizTintPaintColor() {
     hafizTintPaint.setStyle(Paint.Style.FILL);
-    hafizTintPaint.setColor(isNightMode ? 0x1EFFFFFF : 0x14212529);
+    hafizTintPaint.setColor(isNightMode ? 0x26FFFFFF : 0x1E212529);
+    hafizBlurVeilPaint.setStyle(Paint.Style.FILL);
+    hafizBlurVeilPaint.setColor(isNightMode ? 0x14FFFFFF : 0x0E212529);
   }
 
   class AnimationUpdateListener implements ValueAnimator.AnimatorUpdateListener, Animator.AnimatorListener {
@@ -1111,6 +1185,7 @@ public class HighlightingImageView extends AppCompatImageView {
 
   @Override
   public void setImageDrawable(Drawable bitmap) {
+    clearHafizBlurredBitmap();
     // clear the color filter before setting the image
     clearColorFilter();
     // this allows the filter to be enabled again if needed
@@ -1287,9 +1362,13 @@ public class HighlightingImageView extends AppCompatImageView {
     // Restore the canvas to remove any clippings so the remaining highlights/drawers don't get clipped
     canvas.restore();
 
-    // Draw subtle placeholder bars for covered ayahs when SUBTLE_TINT cover style is chosen
-    if (hafizModeEnabled && hafizCoverStyle == HafizCoverStyle.SUBTLE_TINT) {
-      drawHafizTintedCovers(canvas);
+    // Draw subtle placeholder bars or blurred covers for covered ayahs
+    if (hafizModeEnabled) {
+      if (hafizCoverStyle == HafizCoverStyle.SUBTLE_TINT) {
+        drawHafizTintedCovers(canvas);
+      } else if (hafizCoverStyle == HafizCoverStyle.BLUR) {
+        drawHafizBlurredCovers(canvas, d);
+      }
     }
 
     // Draw remaining highlights (other than HIDE, COLOR)
@@ -1332,6 +1411,9 @@ public class HighlightingImageView extends AppCompatImageView {
     if (hafizPerPage) {
       for (int i = 0; i < entries.size(); i++) {
         final HafizPageIndex.AyahEntry entry = entries.get(i);
+        if (hafizPeekingAyahKey != null && hafizPeekingAyahKey.equals(entry.getKey())) {
+          continue;
+        }
         final int totalWords = entry.wordCount(hafizShowAyahNumbers);
         if (totalWords <= 0) {
           continue;
@@ -1350,6 +1432,9 @@ public class HighlightingImageView extends AppCompatImageView {
       for (int i = 0; i < entries.size(); i++) {
         final HafizPageIndex.AyahEntry entry = entries.get(i);
         final String key = entry.getKey();
+        if (hafizPeekingAyahKey != null && hafizPeekingAyahKey.equals(key)) {
+          continue;
+        }
         if (hafizHiddenAyahs.contains(key)) {
           index.appendCoveredBounds(entry, 0, hafizShowAyahNumbers, cachedHafizCoveredRects);
           continue;
@@ -1407,6 +1492,181 @@ public class HighlightingImageView extends AppCompatImageView {
     }
   }
 
+  private void drawHafizBlurredCovers(Canvas canvas, @NonNull Drawable drawable) {
+    if (cachedHafizCoveredRects.isEmpty()) {
+      return;
+    }
+    final Bitmap blurred = getOrCreateHafizBlurredBitmap(drawable);
+    if (blurred == null) {
+      drawHafizTintedCovers(canvas);
+      return;
+    }
+    final int srcW = drawable.getIntrinsicWidth();
+    final int srcH = drawable.getIntrinsicHeight();
+    if (srcW <= 0 || srcH <= 0) {
+      drawHafizTintedCovers(canvas);
+      return;
+    }
+
+    final Matrix imageMatrix = getImageMatrix();
+    final int padLeft = getPaddingLeft();
+    final int padTop = getPaddingTop();
+    hafizBlurClipPath.reset();
+    for (int i = 0; i < cachedHafizCoveredRects.size(); i++) {
+      hafizCoverRect.set(cachedHafizCoveredRects.get(i));
+      imageMatrix.mapRect(hafizCoverRect);
+      hafizCoverRect.offset(padLeft, padTop);
+      if (hafizCoverRect.height() > hafizTintVerticalInsetPx * 4f) {
+        hafizCoverRect.inset(0f, hafizTintVerticalInsetPx);
+      }
+      hafizBlurClipPath.addRoundRect(
+          hafizCoverRect, hafizTintCornerRadiusPx, hafizTintCornerRadiusPx, Path.Direction.CW);
+    }
+
+    canvas.save();
+    canvas.clipPath(hafizBlurClipPath);
+    canvas.drawPath(hafizBlurClipPath, hafizBlurVeilPaint);
+
+    hafizBlurPaint.setColorFilter(getColorFilter());
+    hafizBlurPaint.setAlpha(215);
+    hafizBlurMatrix.setScale(
+        (float) srcW / blurred.getWidth(),
+        (float) srcH / blurred.getHeight());
+    hafizBlurMatrix.postConcat(imageMatrix);
+    hafizBlurMatrix.postTranslate(padLeft, padTop);
+    canvas.drawBitmap(blurred, hafizBlurMatrix, hafizBlurPaint);
+    canvas.restore();
+  }
+
+  private Bitmap getOrCreateHafizBlurredBitmap(@NonNull Drawable drawable) {
+    if (cachedHafizBlurredBitmap != null
+        && !cachedHafizBlurredBitmap.isRecycled()
+        && cachedHafizBlurredSourceDrawable == drawable) {
+      return cachedHafizBlurredBitmap;
+    }
+    clearHafizBlurredBitmap();
+
+    final int srcW = drawable.getIntrinsicWidth();
+    final int srcH = drawable.getIntrinsicHeight();
+    if (srcW <= 0 || srcH <= 0) {
+      return null;
+    }
+
+    final int maxDim = Math.max(srcW, srcH);
+    final float scale = Math.min(1f, 152f / maxDim);
+    final int dstW = Math.max(8, Math.round(srcW * scale));
+    final int dstH = Math.max(8, Math.round(srcH * scale));
+
+    final Bitmap downscaled = Bitmap.createBitmap(dstW, dstH, Bitmap.Config.ARGB_8888);
+    final Canvas downscaleCanvas = new Canvas(downscaled);
+    if (drawable instanceof BitmapDrawable) {
+      final Bitmap srcBitmap = ((BitmapDrawable) drawable).getBitmap();
+      if (srcBitmap == null || srcBitmap.isRecycled()) {
+        downscaled.recycle();
+        return null;
+      }
+      final Paint scalePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+      downscaleCanvas.drawBitmap(srcBitmap, null, new Rect(0, 0, dstW, dstH), scalePaint);
+    } else {
+      final Rect oldBounds = drawable.copyBounds();
+      drawable.setBounds(0, 0, dstW, dstH);
+      drawable.draw(downscaleCanvas);
+      drawable.setBounds(oldBounds);
+    }
+
+    final int radius = Math.max(dstW, dstH) >= 32 ? 2 : 1;
+    applyPremultipliedBoxBlur(downscaled, radius, 2);
+
+    cachedHafizBlurredBitmap = downscaled;
+    cachedHafizBlurredSourceDrawable = drawable;
+    return cachedHafizBlurredBitmap;
+  }
+
+  private void clearHafizBlurredBitmap() {
+    if (cachedHafizBlurredBitmap != null && !cachedHafizBlurredBitmap.isRecycled()) {
+      cachedHafizBlurredBitmap.recycle();
+    }
+    cachedHafizBlurredBitmap = null;
+    cachedHafizBlurredSourceDrawable = null;
+  }
+
+  private static void applyPremultipliedBoxBlur(@NonNull Bitmap bitmap, int radius, int passes) {
+    final int w = bitmap.getWidth();
+    final int h = bitmap.getHeight();
+    if (w <= 1 || h <= 1 || radius <= 0) {
+      return;
+    }
+    final int[] pixels = new int[w * h];
+    final int[] scratch = new int[w * h];
+    bitmap.getPixels(pixels, 0, w, 0, 0, w, h);
+
+    final int window = radius * 2 + 1;
+    for (int pass = 0; pass < passes; pass++) {
+      // Horizontal pass: pixels -> scratch
+      for (int y = 0; y < h; y++) {
+        final int rowOffset = y * w;
+        for (int x = 0; x < w; x++) {
+          int sumA = 0;
+          int sumPR = 0;
+          int sumPG = 0;
+          int sumPB = 0;
+          for (int k = -radius; k <= radius; k++) {
+            final int sx = Math.max(0, Math.min(w - 1, x + k));
+            final int p = pixels[rowOffset + sx];
+            final int a = (p >>> 24) & 0xFF;
+            sumA += a;
+            if (a > 0) {
+              sumPR += ((p >>> 16) & 0xFF) * a;
+              sumPG += ((p >>> 8) & 0xFF) * a;
+              sumPB += (p & 0xFF) * a;
+            }
+          }
+          final int outA = sumA / window;
+          if (outA == 0) {
+            scratch[rowOffset + x] = 0;
+          } else {
+            final int outR = Math.min(255, sumPR / sumA);
+            final int outG = Math.min(255, sumPG / sumA);
+            final int outB = Math.min(255, sumPB / sumA);
+            scratch[rowOffset + x] = (outA << 24) | (outR << 16) | (outG << 8) | outB;
+          }
+        }
+      }
+
+      // Vertical pass: scratch -> pixels
+      for (int x = 0; x < w; x++) {
+        for (int y = 0; y < h; y++) {
+          int sumA = 0;
+          int sumPR = 0;
+          int sumPG = 0;
+          int sumPB = 0;
+          for (int k = -radius; k <= radius; k++) {
+            final int sy = Math.max(0, Math.min(h - 1, y + k));
+            final int p = scratch[sy * w + x];
+            final int a = (p >>> 24) & 0xFF;
+            sumA += a;
+            if (a > 0) {
+              sumPR += ((p >>> 16) & 0xFF) * a;
+              sumPG += ((p >>> 8) & 0xFF) * a;
+              sumPB += (p & 0xFF) * a;
+            }
+          }
+          final int outA = sumA / window;
+          if (outA == 0) {
+            pixels[y * w + x] = 0;
+          } else {
+            final int outR = Math.min(255, sumPR / sumA);
+            final int outG = Math.min(255, sumPG / sumA);
+            final int outB = Math.min(255, sumPB / sumA);
+            pixels[y * w + x] = (outA << 24) | (outR << 16) | (outG << 8) | outB;
+          }
+        }
+      }
+    }
+
+    bitmap.setPixels(pixels, 0, w, 0, 0, w, h);
+  }
+
   private static void clipOutRect(Canvas canvas, RectF rect) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       canvas.clipOutRect(rect);
@@ -1418,6 +1678,8 @@ public class HighlightingImageView extends AppCompatImageView {
   @Override
   protected void onDetachedFromWindow() {
     stopHafizContinuousReveal();
+    hafizPeekingAyahKey = null;
+    clearHafizBlurredBitmap();
     super.onDetachedFromWindow();
   }
 }

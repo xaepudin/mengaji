@@ -75,6 +75,7 @@ class QuranLineByLineWrapperView(
       setContent {
         val scope = rememberCoroutineScope()
         val pageInfo = pageFlow.collectAsState(quranLineByLinePresenter.emptyState(), Dispatchers.IO)
+        val hifzConfig = quranLineByLinePresenter.hifzConfigFlow.collectAsState()
 
         MaterialTheme {
           QuranPageWrapper(
@@ -91,7 +92,12 @@ class QuranLineByLineWrapperView(
             onPagePositioned = quranLineByLinePresenter::onPagePositioned,
             onSelectionStart = { x, y -> scope.launch { quranLineByLinePresenter.startSelection(x, y) } },
             onSelectionModified = { offsetX, offsetY -> scope.launch { quranLineByLinePresenter.modifySelectionRange(offsetX, offsetY) } },
-            onSelectionEnd = { scope.launch { quranLineByLinePresenter.endSelection() } }
+            onSelectionEnd = { scope.launch { quranLineByLinePresenter.endSelection() } },
+            isHifzEnabled = hifzConfig.value.enabled,
+            isHifzSwipeEnabled = hifzConfig.value.enabled &&
+              hifzConfig.value.perPage &&
+              hifzConfig.value.swipeEnabled,
+            onHifzSwipe = { isDown -> scope.launch { quranLineByLinePresenter.onHifzSwipe(isDown) } }
           )
         }
       }

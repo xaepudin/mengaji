@@ -10,6 +10,7 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -25,10 +26,12 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.snackbar.Snackbar
 import com.quran.labs.androidquran.QuranApplication
 import com.quran.labs.androidquran.R
+import com.quran.data.core.QuranInfo
 import com.quran.data.dao.BookmarkSortOrder
 import com.quran.labs.androidquran.common.ui.core.HighlightColors
 import com.quran.labs.androidquran.common.ui.core.QuranTheme
 import com.quran.labs.androidquran.dao.bookmark.BookmarkRawResult
+import com.quran.labs.androidquran.model.collection.StarterPacks
 import com.quran.labs.androidquran.model.collection.UnifiedCollectionMigrator
 import com.quran.labs.androidquran.presenter.bookmark.BookmarkPresenter
 import com.quran.labs.androidquran.presenter.bookmark.BookmarksContextualModePresenter
@@ -37,15 +40,19 @@ import com.quran.labs.androidquran.ui.QuranActivity
 import com.quran.labs.androidquran.ui.collection.CollectionDetailActivity
 import com.quran.labs.androidquran.ui.collection.CollectionDialogs
 import com.quran.labs.androidquran.ui.collection.CollectionReadingActivity
+import com.quran.labs.androidquran.ui.collection.CollectionToHifz
 import com.quran.labs.androidquran.ui.helpers.BookmarkUIConverter
 import com.quran.labs.androidquran.ui.helpers.QuranListAdapter
 import com.quran.labs.androidquran.ui.helpers.QuranListAdapter.QuranTouchListener
 import com.quran.labs.androidquran.ui.helpers.QuranRow
+import com.quran.labs.androidquran.ui.notes.AyahNotesActivity
 import com.quran.labs.androidquran.util.QuranSettings
 import com.quran.mobile.feature.sync.BookmarksSignInCard
 import com.quran.mobile.feature.sync.QuranSyncActivity
 import com.quran.mobile.feature.sync.QuranSyncManager
 import com.quran.mobile.collection.AyahCollectionDao
+import com.quran.mobile.collection.AyahNoteDao
+import com.quran.mobile.collection.HifzEntryDao
 import com.quran.mobile.collection.model.AyahCollection
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.launch
@@ -57,7 +64,7 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
   private var baseRows: Array<QuranRow> = emptyArray()
   private var tagMap: Map<String, com.quran.data.model.bookmark.Tag> = emptyMap()
   private var collections: List<AyahCollection> = emptyList()
-  private var collectionsCollapsed = false
+  private var tadabburNoteCount: Int = 0
   private var emptyStateView: ComposeView? = null
 
   @Inject
@@ -74,6 +81,15 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
 
   @Inject
   lateinit var collectionDao: AyahCollectionDao
+
+  @Inject
+  lateinit var hifzEntryDao: HifzEntryDao
+
+  @Inject
+  lateinit var ayahNoteDao: AyahNoteDao
+
+  @Inject
+  lateinit var quranInfo: QuranInfo
 
   @Inject
   lateinit var unifiedCollectionMigrator: UnifiedCollectionMigrator
@@ -156,7 +172,6 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
 
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
-    collectionsCollapsed = quranSettings.areCollectionsCollapsed()
 
     viewLifecycleOwner.lifecycleScope.launch {
       unifiedCollectionMigrator.migrateIfNeeded()
@@ -170,11 +185,21 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
         }
       }
     }
+
+    viewLifecycleOwner.lifecycleScope.launch {
+      viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+        ayahNoteDao.noteCountFlow().collect { count ->
+          tadabburNoteCount = count
+          rebuildRows()
+        }
+      }
+    }
   }
 
   override fun onStart() {
     super.onStart()
     bookmarkPresenter.setTagsSectionVisible(true)
+    bookmarkPresenter.ensureReadingBookmarksExpanded()
     bookmarkPresenter.bind(this)
     // The tag-based collection grouping is replaced by the new ayah collections.
     if (bookmarkPresenter.isGroupedByTags) {
@@ -274,11 +299,20 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
       }
       bookmarksAdapter.setShowTags(false)
       bookmarksAdapter.setShowDate(bookmarkPresenter.isDateShowing)
-      // Keep only Reading Bookmarks here; Recent Pages moved to History and
+      // Keep only Reading Bookmarks here (non-collapsible); Recent Pages moved to History and
       // Highlights/Tags are unified into Collections.
-      val rows = items.rows.filter { row ->
-        row.isReadingBookmarksHeader || row.isReadingBookmark
-      }
+      val rows = items.rows
+        .filter { row -> row.isReadingBookmarksHeader || row.isReadingBookmark }
+        .map { row ->
+          if (row.isReadingBookmarksHeader) {
+            QuranRow.Builder()
+              .withType(QuranRow.READING_BOOKMARKS_HEADER)
+              .withText(row.text)
+              .build()
+          } else {
+            row
+          }
+        }
       baseRows = rows.toTypedArray()
       tagMap = items.tagMap
       rebuildRows()
@@ -297,6 +331,31 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
     startActivity(CollectionReadingActivity.intent(requireContext(), collectionId))
   }
 
+  override fun onImportStarterDuas() {
+    val ctx = context ?: return
+    viewLifecycleOwner.lifecycleScope.launch {
+      val added = StarterPacks.importStarterDuasCollection(ctx, collectionDao)
+      val count = if (added > 0) added else StarterPacks.QURANIC_DUAS.size
+      Toast.makeText(
+        ctx,
+        ctx.getString(R.string.starter_duas_imported, count),
+        Toast.LENGTH_SHORT
+      ).show()
+    }
+  }
+
+  override fun onImportStarterHifz() {
+    val ctx = context ?: return
+    viewLifecycleOwner.lifecycleScope.launch {
+      val count = StarterPacks.importStarterHifzTargets(ctx, quranInfo, hifzEntryDao)
+      Toast.makeText(
+        ctx,
+        ctx.getString(R.string.starter_hifz_imported, count),
+        Toast.LENGTH_SHORT
+      ).show()
+    }
+  }
+
   override fun onClick(row: QuranRow, position: Int) {
     val bookmarksAdapter = bookmarksAdapter
     val bookmarksContextualModePresenter = bookmarksContextualModePresenter
@@ -308,10 +367,13 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
       } else {
         bookmarksAdapter.setItemChecked(position, false)
         when {
+          row.isTadabburNotes -> {
+            startActivity(AyahNotesActivity.intent(requireContext()))
+            return
+          }
+
           row.isCollectionsHeader -> {
-            collectionsCollapsed = !collectionsCollapsed
-            quranSettings.setCollectionsCollapsed(collectionsCollapsed)
-            rebuildRows()
+            // Collections header is intentionally uncollapsible
             return
           }
 
@@ -371,16 +433,23 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
     val merged = baseRows.toMutableList()
     val highlightIndex = merged.indexOfFirst { it.rowType == QuranRow.HIGHLIGHTS_HEADER }
     val insertAt = if (highlightIndex >= 0) highlightIndex else merged.size
-    merged.add(
-      insertAt,
-      QuranRow.Builder()
-        .withType(QuranRow.COLLECTIONS_HEADER)
-        .withText(getString(R.string.quran_collections))
-        .withCollapsedState(collectionsCollapsed)
+    val extraRows = mutableListOf<QuranRow>()
+    // Place Tadabbur Notes below Reading Bookmarks and above Collections
+    extraRows += QuranRow.Builder()
+      .withType(QuranRow.TADABBUR_NOTES)
+      .withText(getString(R.string.ayah_notes_title))
+      .withItemCount(tadabburNoteCount)
+      .build()
+    extraRows += QuranRow.Builder()
+      .withType(QuranRow.COLLECTIONS_HEADER)
+      .withText(getString(R.string.quran_collections))
+      .build()
+    if (collections.isEmpty()) {
+      extraRows += QuranRow.Builder()
+        .withType(QuranRow.STARTER_PACK_CARD)
         .build()
-    )
-    if (!collectionsCollapsed) {
-      val collectionRows = collections.map { collection ->
+    } else {
+      collections.mapTo(extraRows) { collection ->
         val builder = QuranRow.Builder()
           .withType(QuranRow.COLLECTION)
           .withText(collection.name)
@@ -392,8 +461,8 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
         }
         builder.build()
       }
-      merged.addAll(insertAt + 1, collectionRows)
     }
+    merged.addAll(insertAt, extraRows)
     adapter.setElements(merged.toTypedArray(), tagMap)
     adapter.notifyDataSetChanged()
   }
@@ -403,6 +472,15 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
     if (collection.entryCount > 0) {
       actions += getString(R.string.collection_read) to {
         startActivity(CollectionReadingActivity.intent(requireContext(), collection.id))
+      }
+      actions += getString(R.string.collection_add_all_to_hifz) to {
+        CollectionToHifz.addCollection(
+          requireActivity(),
+          quranInfo,
+          collectionDao,
+          hifzEntryDao,
+          collection
+        )
       }
       actions += getString(R.string.collection_pin_shortcut) to {
         com.quran.labs.androidquran.ui.collection.CollectionShortcuts.pinToHomeScreen(
@@ -509,8 +587,8 @@ class BookmarksFragment : Fragment(), QuranTouchListener {
         bookmarkPresenter.toggleHighlightsCollapsed()
       }
 
-      row.isReadingBookmarksHeader && row.isCollapsible -> {
-        bookmarkPresenter.toggleReadingBookmarksCollapsed()
+      row.isReadingBookmarksHeader -> {
+        // Reading bookmarks header is intentionally uncollapsible
       }
 
       row.isTagsHeader && row.isCollapsible -> {

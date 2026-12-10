@@ -4,6 +4,7 @@ import com.quran.data.model.SuraAyah
 
 enum class HifzTargetType {
   SURAH,
+  JUZ,
   PAGE,
   AYAH_RANGE;
 
@@ -14,7 +15,7 @@ enum class HifzTargetType {
 }
 
 /**
- * An explicit Hifz memorization target added by the user (a surah, page/page range, or custom
+ * An explicit Hifz memorization target added by the user (a surah, juz, page/page range, or custom
  * ayah range) along with its learning/memorized state and spaced Muraja'ah review schedule.
  */
 data class HifzEntry(

@@ -111,9 +111,18 @@ import com.quran.labs.androidquran.ui.helpers.AyahTracker
 import com.quran.labs.androidquran.ui.helpers.JumpDestination
 import com.quran.labs.androidquran.ui.helpers.QuranDisplayHelper
 import com.quran.labs.androidquran.model.collection.UnifiedCollectionMigrator
+import com.quran.labs.androidquran.ayahsearch.LafziSearchRepository
+import com.quran.labs.androidquran.khatam.KhatamPlanRepository
+import com.quran.labs.androidquran.mutashabihat.MutashabihatRepository
 import com.quran.labs.androidquran.ui.collection.collectionRangeLabel
 import com.quran.labs.androidquran.ui.hafiz.HafizOptionsSheetWrapper
+import com.quran.labs.androidquran.ui.hafiz.AddHifzEntrySheetWrapper
 import com.quran.labs.androidquran.ui.hafiz.HifzPageReviewSheetWrapper
+import com.quran.labs.androidquran.ui.mutashabihat.MutashabihatSheetWrapper
+import com.quran.labs.androidquran.ui.notes.AyahNoteSheetWrapper
+import com.quran.labs.androidquran.ui.notes.AyahNotesActivity
+import com.quran.mobile.collection.AyahNoteDao
+import com.quran.mobile.collection.model.HifzTargetType
 import com.quran.labs.androidquran.view.HafizPageProgress
 import com.quran.labs.androidquran.ui.helpers.QuranNavigator
 import com.quran.labs.androidquran.ui.helpers.QuranPage
@@ -275,6 +284,13 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
   @Inject lateinit var bookmarksDao: BookmarksDao
   @Inject lateinit var collectionDao: AyahCollectionDao
   @Inject lateinit var hifzEntryDao: HifzEntryDao
+  @Inject lateinit var ayahNoteDao: AyahNoteDao
+  @Inject lateinit var lafziSearchRepository: LafziSearchRepository
+  @Inject lateinit var mutashabihatRepository: MutashabihatRepository
+  @Inject lateinit var khatamPlanRepository: KhatamPlanRepository
+  private var khatamDwellJob: kotlinx.coroutines.Job? = null
+  private var lastKhatamVisitedPage: Int? = null
+  private var isKhatamSession = false
   @Inject lateinit var unifiedCollectionMigrator: UnifiedCollectionMigrator
   @Inject lateinit var recentPagePresenter: RecentPagePresenter
   @Inject lateinit var readingBookmarkPresenter: ReadingBookmarkPresenter
@@ -509,6 +525,8 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
       }
     }
     onShowingTranslationBackCallback.isEnabled = showingTranslation
+    isKhatamSession = savedInstanceState?.getBoolean(LAST_KHATAM_SESSION, false)
+      ?: (intent?.getBooleanExtra(EXTRA_KHATAM_SESSION, false) == true)
 
     compositeDisposable = CompositeDisposable()
 
@@ -603,6 +621,7 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
           refreshActionBarSpinner()
         }
         bindCurrentPageHafizProgress()
+        scheduleKhatamPageRead(page)
 
         // If we're more than 1 page away from ayah selection end ayah mode
         val suraAyah: SuraAyah? = selectionStart
@@ -941,7 +960,10 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     refreshQuranPages()
     updateHafizActionIcon()
     updateHafizMiniBar()
-    viewPager.post { bindCurrentPageHafizProgress() }
+    viewPager.post {
+      bindCurrentPageHafizProgress()
+      scheduleKhatamPageRead(currentPage)
+    }
 
     audioPresenter.bind(this)
     recentPagePresenter.bind(currentPageFlow)
@@ -1098,6 +1120,8 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
 
   public override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    isKhatamSession = intent.getBooleanExtra(EXTRA_KHATAM_SESSION, false)
+    lastKhatamVisitedPage = null
     applyHifzIntentState(intent)
     updateHafizActionIcon()
     refreshQuranPages()
@@ -1169,7 +1193,32 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     quranNavigator.jumpTo(SuraAyah(sura, ayah))
   }
 
+  private fun scheduleKhatamPageRead(page: Int) {
+    khatamDwellJob?.cancel()
+    if (!isKhatamSession ||
+      quranSettings.isHafizModeEnabled ||
+      !khatamPlanRepository.stateFlow.value.isActive
+    ) {
+      lastKhatamVisitedPage = null
+      return
+    }
+    val previous = lastKhatamVisitedPage
+    lastKhatamVisitedPage = page
+    khatamPlanRepository.onPageEntered(
+      page = page,
+      previousPage = previous,
+      totalPages = quranInfo.numberOfPages
+    )
+    khatamDwellJob = scope.launch {
+      kotlinx.coroutines.delay(KHATAM_DWELL_MS)
+      khatamPlanRepository.recordPageRead(page, quranInfo.numberOfPages)
+    }
+  }
+
   public override fun onPause() {
+    khatamDwellJob?.cancel()
+    khatamDwellJob = null
+    lastKhatamVisitedPage = null
     quranSettings.unregisterPreferencesListener(themePreferencesListener)
     foregroundDisposable.clear()
     promptDialog?.dismiss()
@@ -1215,6 +1264,7 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     state.putBoolean(LAST_ACTIONBAR_STATE, isActionBarHidden)
     state.putBoolean(LAST_WAS_DUAL_PAGES, isDualPages)
     state.putBoolean(LAST_FOLDING_STATE, isFoldableDeviceOpenAndVertical)
+    state.putBoolean(LAST_KHATAM_SESSION, isKhatamSession)
     super.onSaveInstanceState(state)
   }
 
@@ -1305,6 +1355,7 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
   }
 
   private fun refreshQuranPages() {
+    syncLineByLineHifzConfig()
     val pos = viewPager.currentItem
     val start = if (pos == 0) 0 else pos - 1
     val end = if (pos == pagerAdapter.count - 1) pos else pos + 1
@@ -1411,10 +1462,12 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
       applyHafizPageAction(HafizPageAction.HIDE_ALL)
     }
     hafizMiniFirstWordContainer?.setOnClickListener {
-      if (quranSettings.hafizFirstWordsCount > 0) {
+      val current = quranSettings.hafizFirstWordsCount
+      val next = if (current >= MAX_HAFIZ_FIRST_WORDS) 0 else current + 1
+      if (next == 0) {
         applyHafizPageAction(HafizPageAction.HIDE_ALL)
       } else {
-        applyHafizPageAction(HafizPageAction.REVEAL_FIRST_WORD)
+        applyHafizFirstWordsCount(next)
       }
     }
     hafizMiniRevealAll?.setOnClickListener {
@@ -1495,8 +1548,112 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
         showAyahNumbers = quranSettings.isHafizShowAyahNumbers,
         firstWordsCount = quranSettings.hafizFirstWordsCount,
         scopeStart = quranSettings.activeHifzScopeStart,
-        scopeEnd = quranSettings.activeHifzScopeEnd
+        scopeEnd = quranSettings.activeHifzScopeEnd,
+        coverStyleKey = quranSettings.hafizCoverStyle,
+        shortPressStyleKey = quranSettings.hafizShortPressStyle,
+        longPressStyleKey = quranSettings.hafizLongPressStyle,
+        swipeEnabled = quranSettings.isHafizSwipeEnabled
       )
+    )
+  }
+
+  private fun showAyahNoteSheet(start: SuraAyah, end: SuraAyah, initialTitle: String = "") {
+    overlay.removeAllViews()
+    overlay.visibility = View.VISIBLE
+    toggleActionBarVisibility(false)
+    val useDark = quranSettings.isNightMode ||
+      (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    AyahNoteSheetWrapper.show(
+      context = this,
+      hostContainer = overlay,
+      useDarkTheme = useDark,
+      start = start,
+      end = end,
+      initialTitle = initialTitle,
+      ayahNoteDao = ayahNoteDao,
+      quranInfo = quranInfo,
+      quranDisplayData = quranDisplayData,
+      lafziSearchRepository = lafziSearchRepository,
+      onOpenAllNotes = { startActivity(AyahNotesActivity.intent(this)) },
+      onSavedToast = {
+        makeText(this, R.string.ayah_note_saved, Toast.LENGTH_SHORT).show()
+      },
+      onDismissed = {
+        overlay.removeAllViews()
+        overlay.visibility = View.GONE
+        setUiVisibility(!isActionBarHidden)
+      }
+    )
+  }
+
+  private fun showMutashabihatSheet(ayah: SuraAyah) {
+    overlay.removeAllViews()
+    overlay.visibility = View.VISIBLE
+    toggleActionBarVisibility(false)
+    val useDark = quranSettings.isNightMode ||
+      (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    MutashabihatSheetWrapper.show(
+      context = this,
+      hostContainer = overlay,
+      useDarkTheme = useDark,
+      ayah = ayah,
+      mutashabihatRepository = mutashabihatRepository,
+      quranInfo = quranInfo,
+      quranDisplayData = quranDisplayData,
+      onJumpToAyah = { target ->
+        val page = quranInfo.getPageFromSuraAyah(target.sura, target.ayah)
+        jumpToAndHighlight(page, target.sura, target.ayah)
+      },
+      onAddNoteForPair = { source, prefillTitle ->
+        showAyahNoteSheet(source, source, initialTitle = prefillTitle)
+      },
+      onDismissed = {
+        overlay.removeAllViews()
+        overlay.visibility = View.GONE
+        setUiVisibility(!isActionBarHidden)
+      }
+    )
+  }
+
+  private fun showAddHifzSheet(start: SuraAyah, end: SuraAyah) {
+    overlay.removeAllViews()
+    overlay.visibility = View.VISIBLE
+    toggleActionBarVisibility(false)
+    val useDark = quranSettings.isNightMode ||
+      (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    AddHifzEntrySheetWrapper.show(
+      context = this,
+      hostContainer = overlay,
+      useDarkTheme = useDark,
+      quranInfo = quranInfo,
+      quranDisplayData = quranDisplayData,
+      initialTargetType = HifzTargetType.AYAH_RANGE,
+      initialStart = start,
+      initialEnd = end,
+      onConfirm = { draft ->
+        scope.launch {
+          hifzEntryDao.addEntry(
+            title = draft.title,
+            targetType = draft.targetType,
+            start = draft.start,
+            end = draft.end,
+            startPage = draft.startPage,
+            endPage = draft.endPage,
+            status = draft.status,
+            note = draft.note
+          )
+          makeText(
+            this@PagerActivity,
+            getString(R.string.hifz_entry_added, draft.title),
+            Toast.LENGTH_SHORT
+          ).show()
+        }
+      },
+      onDismissed = {
+        overlay.removeAllViews()
+        overlay.visibility = View.GONE
+        setUiVisibility(!isActionBarHidden)
+      }
     )
   }
 
@@ -1597,7 +1754,7 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     )
     hafizMiniFirstWordIcon?.imageTintList = if (firstWordActive) accentTint else defaultTint
     hafizMiniFirstWordBadge?.apply {
-      if (firstWords > 1) {
+      if (firstWords >= 1) {
         visibility = View.VISIBLE
         text = firstWords.toString()
       } else {
@@ -1741,6 +1898,7 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     if (quranSettings.isHafizModeEnabled) {
       disableHafizMode()
     } else {
+      endAyahMode()
       hafizMiniCollapsed = false
       quranSettings.setActiveHifzScope(null, null)
       updateHafizSettingsSilently {
@@ -1824,6 +1982,18 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     overlay.visibility = View.VISIBLE
     // Match PageThemeSheetWrapper: hide auto-hiding chrome so it never fights the sheet's insets
     toggleActionBarVisibility(false)
+  }
+
+  private fun applyHafizFirstWordsCount(count: Int) {
+    val clamped = count.coerceIn(1, MAX_HAFIZ_FIRST_WORDS)
+    updateHafizSettingsSilently {
+      it.setHafizModeEnabled(true)
+      it.setHafizFirstWordsCount(clamped)
+    }
+    refreshQuranPages()
+    updateHafizActionIcon()
+    updateHafizMiniBar()
+    bindCurrentPageHafizProgress()
   }
 
   private fun applyHafizPageAction(action: HafizPageAction) {
@@ -2578,6 +2748,15 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
         val end = currentSelection.endSuraAyah() ?: action.ayah
         showAyahBookmarkSheet(start, end)
       }
+      is AyahMenuAction.AddToHifz -> {
+        showAddHifzSheet(action.start, action.end)
+      }
+      is AyahMenuAction.ShowNote -> {
+        showAyahNoteSheet(action.start, action.end)
+      }
+      is AyahMenuAction.ShowMutashabihat -> {
+        showMutashabihatSheet(action.ayah)
+      }
     }
     endAyahMode()
   }
@@ -2701,6 +2880,9 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     private const val LAST_READING_MODE_IS_TRANSLATION = "LAST_READING_MODE_IS_TRANSLATION"
     private const val LAST_ACTIONBAR_STATE = "LAST_ACTIONBAR_STATE"
     private const val LAST_FOLDING_STATE = "LAST_FOLDING_STATE"
+    private const val LAST_KHATAM_SESSION = "LAST_KHATAM_SESSION"
+    private const val MAX_HAFIZ_FIRST_WORDS = 5
+    private const val KHATAM_DWELL_MS = 1_800L
 
     const val EXTRA_JUMP_TO_TRANSLATION: String = "jumpToTranslation"
     const val EXTRA_HIGHLIGHT_SURA: String = "highlightSura"
@@ -2712,6 +2894,7 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
     const val EXTRA_HIFZ_SCOPE_START_AYAH: String = "hifzScopeStartAyah"
     const val EXTRA_HIFZ_SCOPE_END_SURA: String = "hifzScopeEndSura"
     const val EXTRA_HIFZ_SCOPE_END_AYAH: String = "hifzScopeEndAyah"
+    const val EXTRA_KHATAM_SESSION: String = "khatamSession"
     const val LAST_WAS_DUAL_PAGES: String = "wasDualPages"
 
     private const val DEFAULT_HIDE_AFTER_TIME: Long = 2000

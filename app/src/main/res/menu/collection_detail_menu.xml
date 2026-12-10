@@ -2,10 +2,23 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
   <item
+      android:id="@+id/action_done_reorder"
+      android:title="@string/collection_reorder_done"
+      android:visible="false"
+      app:showAsAction="always" />
+  <item
       android:id="@+id/action_read_collection"
       android:icon="@drawable/ic_collection_read_24"
       android:title="@string/collection_read"
       app:showAsAction="always" />
+  <item
+      android:id="@+id/action_reorder_entries"
+      android:title="@string/collection_reorder_action"
+      app:showAsAction="never" />
+  <item
+      android:id="@+id/action_add_all_to_hifz"
+      android:title="@string/collection_add_all_to_hifz"
+      app:showAsAction="never" />
   <item
       android:id="@+id/action_rename_collection"
       android:title="@string/collection_edit"

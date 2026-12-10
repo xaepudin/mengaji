@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="app/src/madani/res/drawable-xxxhdpi/icon.png" width="120" alt="Mengaji"/>
+<img src="app/src/madani/res/drawable-xxxhdpi/icon.png" width="120" alt="Muroja"/>
 
-# Mengaji
+# Muroja
 
 **A quiet, focused Quran app for reading, memorization, and study.**
 
-Mengaji is a free, open-source Android Quran app forked from
+Muroja is a free, open-source Android Quran app forked from
 [Quran for Android](https://github.com/quran/quran_android). It keeps the calm
 reading experience of the original app while adding dedicated tools for **Hifz
 practice**, **phonetic & translation search**, and **ayah collections**.
@@ -98,7 +98,7 @@ Requires Android 7.0 (API 24) or newer.
 
 ## A note on the original project
 
-Mengaji exists because of the wonderful work of the
+Muroja exists because of the wonderful work of the
 [Quran for Android](https://github.com/quran/quran_android) team and its
 contributors. All credit for the original app, its data, translations, and
 infrastructure belongs to them.

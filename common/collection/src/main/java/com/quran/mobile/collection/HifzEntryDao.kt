@@ -152,6 +152,66 @@ class HifzEntryDao @Inject constructor(
     queries.deleteHifzEntry(entryId)
   }
 
+  /**
+   * Imports Hifz targets while preserving their review history and skipping any target whose
+   * `(targetType, start, end)` already exists locally. Returns the number of newly inserted entries.
+   */
+  suspend fun importEntries(entries: List<HifzEntry>): Int = withContext(Dispatchers.IO) {
+    if (entries.isEmpty()) return@withContext 0
+    val now = System.currentTimeMillis()
+    queries.transactionWithResult {
+      val existingKeys = queries.allHifzEntries().executeAsList().mapTo(mutableSetOf()) { row ->
+        EntryKey(
+          targetType = HifzTargetType.fromKey(row.target_type),
+          start = SuraAyah(row.start_sura.toInt(), row.start_ayah.toInt()),
+          end = SuraAyah(row.end_sura.toInt(), row.end_ayah.toInt())
+        )
+      }
+      var inserted = 0
+      for (entry in entries) {
+        val cleanTitle = entry.title.trim()
+        if (cleanTitle.isEmpty()) continue
+        if (entry.start.sura !in 1..114 || entry.end.sura !in 1..114 ||
+          entry.start.ayah < 1 || entry.end.ayah < 1
+        ) {
+          continue
+        }
+        val orderedStart = minOf(entry.start, entry.end)
+        val orderedEnd = maxOf(entry.start, entry.end)
+        val key = EntryKey(entry.targetType, orderedStart, orderedEnd)
+        if (!existingKeys.add(key)) continue
+
+        val orderedStartPage = minOf(entry.startPage, entry.endPage).coerceAtLeast(1)
+        val orderedEndPage = maxOf(entry.startPage, entry.endPage).coerceAtLeast(orderedStartPage)
+        queries.insertHifzEntry(
+          title = cleanTitle,
+          target_type = entry.targetType.name,
+          start_sura = orderedStart.sura.toLong(),
+          start_ayah = orderedStart.ayah.toLong(),
+          end_sura = orderedEnd.sura.toLong(),
+          end_ayah = orderedEnd.ayah.toLong(),
+          start_page = orderedStartPage.toLong(),
+          end_page = orderedEndPage.toLong(),
+          status = entry.status.name,
+          strength = entry.strength.coerceIn(1, 3).toLong(),
+          review_count = entry.reviewCount.coerceAtLeast(0).toLong(),
+          last_reviewed_at = entry.lastReviewedAt.coerceAtLeast(0L),
+          next_review_at = entry.nextReviewAt.coerceAtLeast(0L),
+          created_at = if (entry.createdAt > 0L) entry.createdAt else now + inserted,
+          note = entry.note.trim()
+        )
+        inserted++
+      }
+      inserted
+    }
+  }
+
+  private data class EntryKey(
+    val targetType: HifzTargetType,
+    val start: SuraAyah,
+    val end: SuraAyah
+  )
+
   private fun Hifz_entries.toModel() = HifzEntry(
     id = _id,
     title = title,

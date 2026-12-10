@@ -50,6 +50,17 @@ internal fun AyahMenu(state: AyahMenuState.Visible, modifier: Modifier = Modifie
           highlightColor = state.highlight,
           onClick = { state.eventSink(AyahMenuEvent.ShowCollections) }
         )
+        AyahMenuHifzRow(
+          onClick = { state.eventSink(AyahMenuEvent.AddToHifz) }
+        )
+        AyahMenuNoteRow(
+          onClick = { state.eventSink(AyahMenuEvent.ShowNote) }
+        )
+        if (state.start == state.end) {
+          AyahMenuMutashabihatRow(
+            onClick = { state.eventSink(AyahMenuEvent.ShowMutashabihat) }
+          )
+        }
       }
     }
   }

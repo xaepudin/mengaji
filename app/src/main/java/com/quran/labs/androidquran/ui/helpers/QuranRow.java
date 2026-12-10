@@ -25,6 +25,8 @@ public class QuranRow {
   public static final int RECENTS_HEADER = 12;
   public static final int READING_BOOKMARKS_HEADER = 13;
   public static final int TAGS_HEADER = 14;
+  public static final int TADABBUR_NOTES = 15;
+  public static final int STARTER_PACK_CARD = 16;
 
   public int sura;
   public int ayah;
@@ -286,5 +288,13 @@ public class QuranRow {
 
   public boolean isHighlightedAyah() {
     return rowType == HIGHLIGHTED_AYAH;
+  }
+
+  public boolean isTadabburNotes() {
+    return rowType == TADABBUR_NOTES;
+  }
+
+  public boolean isStarterPackCard() {
+    return rowType == STARTER_PACK_CARD;
   }
 }

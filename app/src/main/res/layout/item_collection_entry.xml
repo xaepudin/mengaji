@@ -93,6 +93,7 @@
       android:contentDescription="@string/collection_reorder"
       android:padding="7dp"
       android:src="@drawable/ic_drag_handle_24"
+      android:visibility="gone"
       app:tint="@color/text_hint_color" />
 
   <ImageButton

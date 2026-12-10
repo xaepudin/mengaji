@@ -97,7 +97,7 @@ class QuranActivity : AppCompatActivity(),
   private var upgradeDialog: AlertDialog? = null
   private var showedTranslationUpgradeDialog = false
   private var isRtl = false
-  private var showJuzTab = true
+  private var showJuzTab = false
   private var activeTabs: List<Int> = emptyList()
   private var isPaused = false
   private var supportActionMode: ActionMode? = null
@@ -483,6 +483,10 @@ class QuranActivity : AppCompatActivity(),
     quranNavigator.jumpTo(Page(page), showTranslation = settings.wasShowingTranslation)
   }
 
+  fun jumpToKhatam(page: Int) {
+    quranNavigator.jumpToKhatam(page, showTranslation = settings.wasShowingTranslation)
+  }
+
   override fun jumpToAndHighlight(page: Int, sura: Int, ayah: Int) {
     quranNavigator.jumpTo(SuraAyah(sura, ayah), showTranslation = settings.wasShowingTranslation)
   }
@@ -568,9 +572,9 @@ class QuranActivity : AppCompatActivity(),
       val resId = when (activeTabs[position]) {
         SURA_LIST -> R.string.quran_sura
         JUZ2_LIST -> R.string.quran_juz2
-        BOOKMARKS_LIST -> R.string.menu_bookmarks
+        BOOKMARKS_LIST -> R.string.tab_collection
         HIFZ_LIST -> R.string.tab_hifz
-        else -> R.string.menu_bookmarks
+        else -> R.string.tab_collection
       }
       return getString(resId)
     }
@@ -579,9 +583,9 @@ class QuranActivity : AppCompatActivity(),
   private fun buildActiveTabs(rtl: Boolean, includeJuz: Boolean): List<Int> {
     val base = buildList {
       add(SURA_LIST)
+      add(HIFZ_LIST)
       if (includeJuz) add(JUZ2_LIST)
       add(BOOKMARKS_LIST)
-      add(HIFZ_LIST)
     }
     return if (rtl) base.reversed() else base
   }

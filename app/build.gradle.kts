@@ -36,8 +36,8 @@ android {
   namespace = "com.quran.labs.androidquran"
 
   defaultConfig {
-    versionCode = (project.findProperty("VERSION_CODE") as String?)?.toIntOrNull() ?: 31000
-    versionName = (project.findProperty("VERSION_NAME") as String?) ?: "3.10.0"
+    versionCode = (project.findProperty("VERSION_CODE") as String?)?.toIntOrNull() ?: 31100
+    versionName = (project.findProperty("VERSION_NAME") as String?) ?: "3.11.0"
     testInstrumentationRunner = "com.quran.labs.androidquran.core.QuranTestRunner"
   }
 
@@ -77,7 +77,7 @@ android {
   flavorDimensions += listOf("pageType")
   productFlavors {
     create("madani") {
-      applicationId = "com.xaepudin.mengaji"
+      applicationId = "com.xaepudin.muroja"
     }
   }
 
@@ -166,8 +166,8 @@ androidComponents {
     }
 
     if (applicationId.endsWith("debug")) {
-      variant.manifestPlaceholders.put("app_debug_label", "Mengaji")
-      unitTestManifestPlaceholders?.put("app_debug_label", "Mengaji")
+      variant.manifestPlaceholders.put("app_debug_label", "Muroja")
+      unitTestManifestPlaceholders?.put("app_debug_label", "Muroja")
     }
   }
 }

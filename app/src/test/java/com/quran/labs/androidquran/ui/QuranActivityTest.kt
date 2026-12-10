@@ -37,7 +37,7 @@ class QuranActivityTest {
   @Test
   fun testClickingOnSuraOnListViewNavigatesToSura() {
     //given
-    Espresso.onView(ViewMatchers.withText(Matchers.startsWith("Mengaji")))
+    Espresso.onView(ViewMatchers.withText(Matchers.startsWith("Muroja")))
         .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
 
     //when
@@ -51,5 +51,19 @@ class QuranActivityTest {
     Intents.intended(IntentMatchers.hasComponent(PagerActivity::class.java.name))
     Espresso.onView(ViewMatchers.withText("Surah Al-Fātihah"))
         .check(ViewAssertions.matches(ViewMatchers.isDisplayed()))
+  }
+
+  @Test
+  fun testDefaultHomeTabsHaveHifzSecondCollectionThirdAndJuzHidden() {
+    rule.scenario.onActivity { activity ->
+      val pager = activity.findViewById<androidx.viewpager.widget.ViewPager>(
+        com.quran.labs.androidquran.R.id.index_pager
+      )
+      val adapter = pager.adapter!!
+      val titles = (0 until adapter.count).map { adapter.getPageTitle(it)?.toString() }
+      com.google.common.truth.Truth.assertThat(titles)
+        .containsExactly("Surahs", "Hifz", "Collection")
+        .inOrder()
+    }
   }
 }

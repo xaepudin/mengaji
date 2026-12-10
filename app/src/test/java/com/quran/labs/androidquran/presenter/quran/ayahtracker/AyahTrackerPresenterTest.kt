@@ -13,6 +13,7 @@ import com.quran.data.model.selection.SelectionIndicator
 import com.quran.data.model.selection.SelectionRectangle
 import com.quran.labs.androidquran.base.TestApplication
 import com.quran.labs.androidquran.common.audio.repository.AudioStatusRepository
+import com.quran.labs.androidquran.data.HafizRevealStyle
 import com.quran.labs.androidquran.data.QuranDisplayData
 import com.quran.labs.androidquran.fakes.FakeBookmarksDao
 import com.quran.labs.androidquran.fakes.FakeHighlightsDao
@@ -135,6 +136,20 @@ class AyahTrackerPresenterTest {
     assertThat(page.selected).isEmpty()
   }
 
+  @Test
+  fun `in hifz mode long press reveals instead of opening tooltip or toggling toolbar`() {
+    val context = ApplicationProvider.getApplicationContext<Application>()
+    QuranSettings.getInstance(context).isHafizModeEnabled = true
+
+    touch(EventType.LONG_PRESS, ayah = 3)
+    touch(EventType.LONG_PRESS_DRAG, ayah = 4)
+    touch(EventType.LONG_PRESS_END, ayah = 4)
+
+    assertThat(page.hafizLongPresses).containsExactly(SuraAyah(1, 3))
+    assertThat(selection).isEqualTo(AyahSelection.None)
+    assertThat(page.selected).isEmpty()
+  }
+
   private val selection: AyahSelection
     get() = readingEventPresenter.currentAyahSelection()
 
@@ -152,8 +167,21 @@ class AyahTrackerPresenterTest {
 
   private class FakePage : AyahTrackerItem(1), AyahTrackerPresenter.AyahInteractionHandler {
     val selected = mutableSetOf<String>()
+    val hafizLongPresses = mutableListOf<SuraAyah>()
 
     override fun getAyahTrackerItems(): Array<AyahTrackerItem> = arrayOf(this)
+
+    override fun isPointOnPage(page: Int, x: Float, y: Float): Boolean = true
+
+    override fun revealHafizAyahOnLongPress(
+      page: Int,
+      sura: Int,
+      ayah: Int,
+      style: HafizRevealStyle
+    ): Boolean {
+      hafizLongPresses.add(SuraAyah(sura, ayah))
+      return true
+    }
 
     override fun getAyahForPosition(page: Int, x: Float, y: Float) = SuraAyah(1, y.toInt())
 

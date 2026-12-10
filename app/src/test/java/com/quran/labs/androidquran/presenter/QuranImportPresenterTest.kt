@@ -21,7 +21,9 @@ import com.quran.mobile.bookmark.importdata.MobileSyncImporter
 import com.quran.mobile.bookmark.model.ReadingBookmarkPageMapper
 import com.quran.mobile.bookmark.time.DefaultMobileSyncTimestampProvider
 import com.quran.mobile.collection.AyahCollectionDao
+import com.quran.mobile.collection.AyahNoteDao
 import com.quran.mobile.collection.CollectionsDatabase
+import com.quran.mobile.collection.HifzEntryDao
 import com.quran.mobile.collection.HifzProgressDao
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
@@ -74,7 +76,9 @@ class QuranImportPresenterTest {
       ),
       FakeMobileSyncImporter(),
       AyahCollectionDao(collectionsDb),
-      HifzProgressDao(collectionsDb)
+      HifzProgressDao(collectionsDb),
+      HifzEntryDao(collectionsDb),
+      AyahNoteDao(collectionsDb)
     )
   }
 

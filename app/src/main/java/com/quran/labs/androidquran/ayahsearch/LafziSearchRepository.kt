@@ -25,6 +25,8 @@ class LafziSearchRepository @Inject constructor(
 ) {
   @Volatile
   private var engine: LafziSearchEngine? = null
+  @Volatile
+  private var database: SQLiteDatabase? = null
 
   /**
    * Copies the bundled database into private storage ahead of the first search. Callers may
@@ -45,6 +47,12 @@ class LafziSearchRepository @Inject constructor(
     if (ids.isEmpty()) emptyList() else searchEngine().loadAyahTexts(ids)
   }
 
+  internal fun openReadOnlyDatabase(): SQLiteDatabase {
+    database?.let { return it }
+    searchEngine()
+    return requireNotNull(database)
+  }
+
   private fun searchEngine(): LafziSearchEngine {
     engine?.let { return it }
 
@@ -52,12 +60,13 @@ class LafziSearchRepository @Inject constructor(
       engine?.let { return it }
 
       val databaseFile = ensureDatabaseFile()
-      val database = SQLiteDatabase.openDatabase(
+      val db = SQLiteDatabase.openDatabase(
         databaseFile.absolutePath,
         null,
         SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS
       )
-      return LafziSearchEngine(database).also { engine = it }
+      database = db
+      return LafziSearchEngine(db).also { engine = it }
     }
   }
 

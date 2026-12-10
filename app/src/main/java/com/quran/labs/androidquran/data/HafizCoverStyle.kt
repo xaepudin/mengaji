@@ -6,7 +6,10 @@ enum class HafizCoverStyle(val key: String) {
   BLANK("blank"),
 
   /** Subtle translucent rounded bars over hidden text so tap targets remain visible. */
-  SUBTLE_TINT("tint");
+  SUBTLE_TINT("tint"),
+
+  /** Soft blur over hidden text so ayah position on the page stays visible without being legible. */
+  BLUR("blur");
 
   companion object {
     @JvmStatic

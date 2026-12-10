@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import com.quran.labs.androidquran.R
 import com.quran.labs.androidquran.common.ui.core.QuranIcons
 import com.quran.labs.androidquran.common.ui.core.QuranTheme
+import com.quran.labs.androidquran.data.HafizCoverStyle
 import com.quran.labs.androidquran.data.HafizModeType
 import com.quran.labs.androidquran.data.HafizRevealStyle
 import com.quran.labs.androidquran.util.QuranSettings
@@ -144,7 +145,10 @@ class HafizOptionsSheetWrapper(
     onClose: () -> Unit
   ) {
     var modeType by remember { mutableStateOf(HafizModeType.fromKey(quranSettings.hafizModeType)) }
-    var firstWordsCount by remember { mutableIntStateOf(quranSettings.hafizFirstWordsCount) }
+    var coverStyle by remember { mutableStateOf(HafizCoverStyle.fromKey(quranSettings.hafizCoverStyle)) }
+    var firstWordsCount by remember {
+      mutableIntStateOf(quranSettings.hafizFirstWordsCount.coerceIn(0, MAX_FIRST_WORDS))
+    }
     var showAyahNumbers by remember { mutableStateOf(quranSettings.isHafizShowAyahNumbers) }
     var swipeEnabled by remember { mutableStateOf(quranSettings.isHafizSwipeEnabled) }
     var showAudioBar by remember { mutableStateOf(initialShowAudioBar) }
@@ -258,6 +262,40 @@ class HafizOptionsSheetWrapper(
 
       Spacer(modifier = Modifier.height(14.dp))
 
+      // Visual Hidden text style cards (Blank paper, Subtle tint, Blur)
+      SectionLabel(stringResource(R.string.prefs_hafiz_cover_style_title))
+      Spacer(modifier = Modifier.height(6.dp))
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+      ) {
+        val coverChoices = listOf(
+          HafizCoverStyle.BLANK to R.string.prefs_hafiz_cover_style_blank,
+          HafizCoverStyle.SUBTLE_TINT to R.string.prefs_hafiz_cover_style_tint,
+          HafizCoverStyle.BLUR to R.string.prefs_hafiz_cover_style_blur
+        )
+        coverChoices.forEach { (style, labelRes) ->
+          VisualPreviewCard(
+            label = stringResource(labelRes),
+            selected = coverStyle == style,
+            compact = true,
+            onClick = {
+              if (coverStyle != style) {
+                coverStyle = style
+                onUpdateSettings { settings ->
+                  settings.setHafizCoverStyle(style.key)
+                }
+              }
+            },
+            modifier = Modifier.weight(1f)
+          ) {
+            CoverStyleMiniPreview(style = style, isDark = isDarkPaper)
+          }
+        }
+      }
+
+      Spacer(modifier = Modifier.height(14.dp))
+
       // Compact 1-tap First-Word Hints pill bar
       SectionLabel(stringResource(R.string.hafiz_first_words_stepper_title))
       Spacer(modifier = Modifier.height(6.dp))
@@ -265,7 +303,7 @@ class HafizOptionsSheetWrapper(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
       ) {
-        val presets = listOf(0, 1, 2, 3, 4)
+        val presets = listOf(0, 1, 2, 3, 4, 5)
         presets.forEach { count ->
           val selected = firstWordsCount == count
           val label = if (count == 0) {
@@ -286,20 +324,6 @@ class HafizOptionsSheetWrapper(
             modifier = Modifier.weight(1f)
           )
         }
-        val extraSelected = firstWordsCount > 4
-        PillChoice(
-          label = if (extraSelected) "$firstWordsCount+" else "+",
-          selected = extraSelected,
-          onClick = {
-            val next = if (firstWordsCount < 4) 5 else (firstWordsCount + 1).coerceAtMost(MAX_FIRST_WORDS)
-            firstWordsCount = next
-            onUpdateSettings { settings ->
-              settings.setHafizModeEnabled(true)
-              settings.setHafizFirstWordsCount(next)
-            }
-          },
-          modifier = Modifier.weight(0.85f)
-        )
       }
 
       Spacer(modifier = Modifier.height(10.dp))
@@ -489,6 +513,7 @@ class HafizOptionsSheetWrapper(
             title = stringResource(R.string.prefs_hafiz_long_press_title),
             subtitle = stringResource(
               when {
+                longPressStyle == HafizRevealStyle.PEEK -> R.string.prefs_hafiz_action_peek
                 longPressStyle == HafizRevealStyle.WORD_BY_WORD_CONTINUOUS ->
                   R.string.prefs_hafiz_action_word_continuous
                 longPressStyle == HafizRevealStyle.WORD_BY_WORD -> R.string.prefs_hafiz_action_word
@@ -552,6 +577,16 @@ class HafizOptionsSheetWrapper(
                   }
                 },
                 label = { Text(stringResource(R.string.prefs_hafiz_action_word_continuous)) }
+              )
+              FilterChip(
+                selected = longPressStyle == HafizRevealStyle.PEEK,
+                onClick = {
+                  longPressStyle = HafizRevealStyle.PEEK
+                  onUpdateSettings {
+                    it.setHafizLongPressStyleForMode(modeType, HafizRevealStyle.PEEK.key)
+                  }
+                },
+                label = { Text(stringResource(R.string.prefs_hafiz_action_peek)) }
               )
             }
           }
@@ -759,11 +794,24 @@ class HafizOptionsSheetWrapper(
 
           1 -> {
             // Long press demo
+            val isPeek = longPressStyle == HafizRevealStyle.PEEK
             val isContinuous = longPressStyle == HafizRevealStyle.WORD_BY_WORD_CONTINUOUS
             val isWord = longPressStyle == HafizRevealStyle.WORD_BY_WORD
             val holding = phase in 0.15f..0.85f
             val holdProg = ((phase - 0.15f) / 0.70f).coerceIn(0f, 1f)
-            if (isContinuous) {
+            if (isPeek) {
+              // Temporarily reveals while held, then snaps back to hidden when released
+              val peeking = phase in 0.25f..0.78f
+              if (perPage) {
+                drawLineFractionRtl(0, 1f)
+                drawLineFractionRtl(1, if (peeking) 1f else 0f)
+                drawLineFractionRtl(2, 0f)
+              } else {
+                drawLineFractionRtl(0, 0f)
+                drawLineFractionRtl(1, if (peeking) 1f else 0f)
+                drawLineFractionRtl(2, 0f)
+              }
+            } else if (isContinuous) {
               val rev = (holdProg * 9f).toInt()
               drawLineFractionRtl(0, (rev.coerceIn(0, 3)) / 3f)
               drawLineFractionRtl(1, ((rev - 3).coerceIn(0, 3)) / 3f)
@@ -845,6 +893,7 @@ class HafizOptionsSheetWrapper(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    compact: Boolean = false,
     preview: @Composable () -> Unit
   ) {
     val shape = RoundedCornerShape(14.dp)
@@ -865,7 +914,7 @@ class HafizOptionsSheetWrapper(
         .background(containerColor, shape)
         .border(if (selected) 2.dp else 1.dp, borderColor, shape)
         .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-        .padding(10.dp)
+        .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = 10.dp)
     ) {
       Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -874,7 +923,7 @@ class HafizOptionsSheetWrapper(
         Box(
           modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(if (compact) 48.dp else 54.dp)
             .clip(RoundedCornerShape(8.dp))
         ) {
           preview()
@@ -882,14 +931,19 @@ class HafizOptionsSheetWrapper(
         Spacer(modifier = Modifier.height(7.dp))
         Text(
           text = label,
-          style = MaterialTheme.typography.labelLarge,
+          style = if (compact) {
+            MaterialTheme.typography.labelMedium
+          } else {
+            MaterialTheme.typography.labelLarge
+          },
           fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
           color = if (selected) {
             MaterialTheme.colorScheme.onPrimaryContainer
           } else {
             MaterialTheme.colorScheme.onSurface
           },
-          textAlign = TextAlign.Center
+          textAlign = TextAlign.Center,
+          maxLines = 2
         )
         if (subtitle != null) {
           Spacer(modifier = Modifier.height(2.dp))
@@ -996,6 +1050,92 @@ class HafizOptionsSheetWrapper(
   }
 
   @Composable
+  private fun CoverStyleMiniPreview(style: HafizCoverStyle, isDark: Boolean) {
+    val paperColor = if (isDark) Color(0xFF1F2224) else Color(0xFFFAF7EE)
+    val revealedLine = if (isDark) Color(0xFFDCE2E6) else Color(0xFF33383D)
+    val tintBlock = if (isDark) Color(0x36FFFFFF) else Color(0x28212529)
+    val blurVeil = if (isDark) Color(0x16FFFFFF) else Color(0x10212529)
+
+    Canvas(modifier = Modifier.fillMaxSize().background(paperColor)) {
+      val padX = size.width * 0.12f
+      val barW = size.width - padX * 2
+      val lineH = size.height * 0.14f
+      val ys = listOf(size.height * 0.18f, size.height * 0.45f, size.height * 0.72f)
+
+      // Top line is always revealed for reference
+      drawRoundRect(
+        color = revealedLine,
+        topLeft = Offset(padX, ys[0]),
+        size = Size(barW, lineH),
+        cornerRadius = CornerRadius(lineH / 2, lineH / 2)
+      )
+
+      when (style) {
+        HafizCoverStyle.BLANK -> {
+          // Clean empty paper where hidden lines sit
+        }
+
+        HafizCoverStyle.SUBTLE_TINT -> {
+          // Soft solid tinted blocks marking hidden lines
+          drawRoundRect(
+            color = tintBlock,
+            topLeft = Offset(padX, ys[1] - 1.5f),
+            size = Size(barW, lineH + 3f),
+            cornerRadius = CornerRadius(lineH * 0.6f, lineH * 0.6f)
+          )
+          drawRoundRect(
+            color = tintBlock,
+            topLeft = Offset(padX + barW * 0.18f, ys[2] - 1.5f),
+            size = Size(barW * 0.82f, lineH + 3f),
+            cornerRadius = CornerRadius(lineH * 0.6f, lineH * 0.6f)
+          )
+        }
+
+        HafizCoverStyle.BLUR -> {
+          // Frosted strip + layered soft-edged blurred word clusters
+          val blurRows = listOf(
+            ys[1] to listOf(0.0f to 0.30f, 0.36f to 0.68f, 0.74f to 1.0f),
+            ys[2] to listOf(0.18f to 0.54f, 0.60f to 1.0f)
+          )
+          blurRows.forEach { (y, segments) ->
+            val rowStart = segments.first().first
+            val rowEnd = segments.last().second
+            drawRoundRect(
+              color = blurVeil,
+              topLeft = Offset(padX + barW * rowStart - 2f, y - 2.5f),
+              size = Size(barW * (rowEnd - rowStart) + 4f, lineH + 5f),
+              cornerRadius = CornerRadius(lineH * 0.7f, lineH * 0.7f)
+            )
+            segments.forEach { (s, e) ->
+              val sx = padX + barW * s
+              val sw = barW * (e - s)
+              // Outer soft halo -> middle halo -> blurred core
+              drawRoundRect(
+                color = revealedLine.copy(alpha = 0.10f),
+                topLeft = Offset(sx - 3f, y - 3f),
+                size = Size(sw + 6f, lineH + 6f),
+                cornerRadius = CornerRadius(lineH, lineH)
+              )
+              drawRoundRect(
+                color = revealedLine.copy(alpha = 0.18f),
+                topLeft = Offset(sx - 1.5f, y - 1.5f),
+                size = Size(sw + 3f, lineH + 3f),
+                cornerRadius = CornerRadius(lineH * 0.8f, lineH * 0.8f)
+              )
+              drawRoundRect(
+                color = revealedLine.copy(alpha = 0.28f),
+                topLeft = Offset(sx, y),
+                size = Size(sw, lineH),
+                cornerRadius = CornerRadius(lineH / 2, lineH / 2)
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+
+  @Composable
   private fun PillChoice(
     label: String,
     selected: Boolean,
@@ -1072,6 +1212,6 @@ class HafizOptionsSheetWrapper(
   }
 
   companion object {
-    private const val MAX_FIRST_WORDS = 8
+    private const val MAX_FIRST_WORDS = 5
   }
 }
