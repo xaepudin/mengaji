@@ -189,6 +189,8 @@ internal class HafizPageIndex private constructor(
       if (sep <= 0) return null
       val sura = key.substring(0, sep).toIntOrNull() ?: return null
       val ayah = key.substring(sep + 1).toIntOrNull() ?: return null
+      // Never treat ayah <= 0 (e.g. standalone Bismillah rows in some ayahinfo DBs) as hideable.
+      if (sura <= 0 || ayah <= 0) return null
       return SuraAyah(sura, ayah)
     }
   }

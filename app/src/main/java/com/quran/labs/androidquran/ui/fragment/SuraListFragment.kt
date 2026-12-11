@@ -115,6 +115,7 @@ class SuraListFragment : Fragment(), QuranTouchListener {
         )
       }
     }
+    updateKhatamPlanVisibility()
 
     displayedRows = getSuraList()
     val quranListAdapter = QuranListAdapter(requireActivity(), recyclerView, displayedRows, false)
@@ -153,7 +154,6 @@ class SuraListFragment : Fragment(), QuranTouchListener {
       override fun afterTextChanged(s: Editable?) {
         val next = s?.toString().orEmpty()
         filterClear.visibility = if (next.isNotEmpty()) View.VISIBLE else View.GONE
-        khatamPlanCard.visibility = if (next.isNotBlank()) View.GONE else View.VISIBLE
         if (next != filterQuery) {
           filterQuery = next
           updateSuraList()
@@ -161,6 +161,7 @@ class SuraListFragment : Fragment(), QuranTouchListener {
             recyclerView.scrollToPosition(0)
           }
         }
+        updateKhatamPlanVisibility()
       }
     })
     filterInput.setOnEditorActionListener { _, actionId, _ ->
@@ -204,7 +205,10 @@ class SuraListFragment : Fragment(), QuranTouchListener {
 
   override fun onResume() {
     super.onResume()
-    khatamPlanRepository.currentState()
+    updateKhatamPlanVisibility()
+    if (quranSettings.isShowKhatamPlan) {
+      khatamPlanRepository.currentState()
+    }
     val activity = requireActivity()
     if (activity is QuranActivity) {
       val newValueOfShowSuraTranslatedName = quranSettings.isShowSuraTranslatedName
@@ -333,6 +337,12 @@ class SuraListFragment : Fragment(), QuranTouchListener {
     filterInput.clearFocus()
     val imm = context?.getSystemService(InputMethodManager::class.java)
     imm?.hideSoftInputFromWindow(filterInput.windowToken, 0)
+  }
+
+  private fun updateKhatamPlanVisibility() {
+    if (!::khatamPlanCard.isInitialized) return
+    val visible = quranSettings.isShowKhatamPlan && filterQuery.isBlank()
+    khatamPlanCard.visibility = if (visible) View.VISIBLE else View.GONE
   }
 
   private fun showHideSuraTranslatedName() {

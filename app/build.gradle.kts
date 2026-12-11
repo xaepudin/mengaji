@@ -36,8 +36,8 @@ android {
   namespace = "com.quran.labs.androidquran"
 
   defaultConfig {
-    versionCode = (project.findProperty("VERSION_CODE") as String?)?.toIntOrNull() ?: 31100
-    versionName = (project.findProperty("VERSION_NAME") as String?) ?: "3.11.0"
+    versionCode = (project.findProperty("VERSION_CODE") as String?)?.toIntOrNull() ?: 31200
+    versionName = (project.findProperty("VERSION_NAME") as String?) ?: "3.12.0"
     testInstrumentationRunner = "com.quran.labs.androidquran.core.QuranTestRunner"
   }
 
@@ -311,7 +311,7 @@ dependencies {
   testImplementation(libs.sqldelight.sqlite.driver)
   testImplementation(libs.sqldelight.primitive.adapters)
   testImplementation(libs.quran.mobile.sync)
-  testImplementation(libs.quran.mobile.sync.v2)
+  testImplementation(libs.quran.mobile.sync.engine)
 
   errorprone(libs.errorprone.core)
 

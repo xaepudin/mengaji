@@ -12,11 +12,14 @@ import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.quran.data.core.QuranInfo;
 import com.quran.data.model.SuraAyah;
 import com.quran.data.model.highlight.HighlightType;
 import com.quran.data.model.selection.SelectionIndicator;
 import com.quran.labs.androidquran.data.QuranDisplayData;
 import com.quran.labs.androidquran.QuranApplication;
+import com.quran.labs.androidquran.di.component.application.ApplicationComponent;
+import com.quran.labs.androidquran.ui.collection.MushafAyahSnippetLoader;
 import com.quran.labs.androidquran.ui.helpers.HighlightTypes;
 import com.quran.labs.androidquran.ui.util.PageController;
 import com.quran.labs.androidquran.util.QuranSettings;
@@ -29,10 +32,18 @@ import java.util.List;
 import java.util.Map;
 
 import dev.chrisbanes.insetter.Insetter;
+import kotlinx.coroutines.CoroutineScope;
+import kotlinx.coroutines.CoroutineScopeKt;
+import kotlinx.coroutines.Dispatchers;
+import kotlinx.coroutines.SupervisorKt;
 
 public class TranslationView extends FrameLayout implements View.OnClickListener,
     TranslationAdapter.OnVerseSelectedListener, TranslationAdapter.OnJumpToAyahListener {
+  @Nullable private QuranInfo quranInfo;
+
   private final TranslationAdapter translationAdapter;
+  @Nullable private MushafAyahSnippetLoader mushafSnippetLoader;
+  @Nullable private CoroutineScope snippetScope;
 
   private SuraAyah selectedAyah;
   private int selectedAyahId = -1;
@@ -52,11 +63,36 @@ public class TranslationView extends FrameLayout implements View.OnClickListener
 
   public TranslationView(Context context, AttributeSet attrs, int defStyleAttr) {
     super(context, attrs, defStyleAttr);
+    if (!isInEditMode()) {
+      Context appContext = context.getApplicationContext();
+      if (appContext instanceof QuranApplication) {
+        ApplicationComponent component = ((QuranApplication) appContext).getApplicationComponent();
+        quranInfo = component.quranInfo();
+        mushafSnippetLoader = new MushafAyahSnippetLoader(
+            component.pageProvider(),
+            component.quranFileUtils(),
+            component.quranScreenInfo()
+        );
+        snippetScope = createSnippetScope();
+      }
+    }
     RecyclerView translationRecycler = new RecyclerView(context);
+    translationRecycler.setClipToPadding(false);
+    int verticalPad = (int) (8 * getResources().getDisplayMetrics().density);
+    translationRecycler.setPadding(0, verticalPad, 0, verticalPad * 2);
     layoutManager = new LinearLayoutManager(context);
     translationRecycler.setLayoutManager(layoutManager);
     translationRecycler.setItemAnimator(new DefaultItemAnimator());
-    translationAdapter = new TranslationAdapter(context, translationRecycler, this, this, this);
+    translationAdapter = new TranslationAdapter(
+        context,
+        translationRecycler,
+        this,
+        this,
+        this,
+        quranInfo,
+        mushafSnippetLoader,
+        snippetScope
+    );
     translationRecycler.setAdapter(translationAdapter);
     addView(translationRecycler, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
     translationRecycler.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -101,6 +137,34 @@ public class TranslationView extends FrameLayout implements View.OnClickListener
 
   public void setPageController(PageController controller) {
     this.pageController = controller;
+  }
+
+  private CoroutineScope createSnippetScope() {
+    return CoroutineScopeKt.CoroutineScope(
+        SupervisorKt.SupervisorJob(null).plus(Dispatchers.getMain().getImmediate())
+    );
+  }
+
+  @Override
+  protected void onAttachedToWindow() {
+    super.onAttachedToWindow();
+    if (mushafSnippetLoader != null && snippetScope == null) {
+      snippetScope = createSnippetScope();
+      translationAdapter.setCoroutineScope(snippetScope);
+    }
+  }
+
+  @Override
+  protected void onDetachedFromWindow() {
+    super.onDetachedFromWindow();
+    if (snippetScope != null) {
+      CoroutineScopeKt.cancel(snippetScope, null);
+      snippetScope = null;
+      translationAdapter.setCoroutineScope(null);
+    }
+    if (mushafSnippetLoader != null) {
+      mushafSnippetLoader.clear();
+    }
   }
 
   public void setVerses(@NonNull QuranDisplayData quranDisplayData,

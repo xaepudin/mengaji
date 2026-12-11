@@ -1,10 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<TextView
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/text"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:padding="16dp"
-    android:lineSpacingMultiplier="@dimen/arabic_text_line_spacing_multiplier"
-    android:lineSpacingExtra="@dimen/arabic_text_line_spacing_extra"
-    />
+    android:layout_marginStart="12dp"
+    android:layout_marginEnd="12dp"
+    android:paddingStart="14dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="10dp">
+
+  <ImageView
+      android:id="@+id/mushaf_snippet_image"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_gravity="center_horizontal"
+      android:adjustViewBounds="true"
+      android:contentDescription="@null"
+      android:scaleType="fitCenter"
+      android:visibility="gone" />
+
+  <TextView
+      android:id="@+id/text"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:lineSpacingExtra="@dimen/arabic_text_line_spacing_extra"
+      android:lineSpacingMultiplier="@dimen/arabic_text_line_spacing_multiplier" />
+
+</FrameLayout>

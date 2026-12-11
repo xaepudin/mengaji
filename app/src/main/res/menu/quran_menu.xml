@@ -13,6 +13,10 @@
           android:icon="@drawable/ic_goto_quran"
           android:title="@string/menu_back_to_page"
           app:showAsAction="always" />
+    <item android:id="@+id/translation_view_style"
+          android:visible="false"
+          android:title="@string/menu_translation_switch_classic"
+          app:showAsAction="never" />
     <item android:id="@+id/search"
           android:icon="@drawable/ic_ab_search"
           android:title="@string/menu_search"

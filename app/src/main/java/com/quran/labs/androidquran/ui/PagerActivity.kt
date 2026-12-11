@@ -1307,6 +1307,18 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
       hafizMode.isChecked = quranSettings.isHafizModeEnabled
       updateHafizActionIcon()
     }
+
+    val translationStyle = menu.findItem(R.id.translation_view_style)
+    if (translationStyle != null) {
+      translationStyle.isVisible = showingTranslation
+      translationStyle.setTitle(
+        if (quranSettings.isTranslationModernMode) {
+          R.string.menu_translation_switch_classic
+        } else {
+          R.string.menu_translation_switch_modern
+        }
+      )
+    }
     return true
   }
 
@@ -1326,6 +1338,11 @@ class PagerActivity : AppCompatActivity(), AudioBarListener, OnBookmarkTagsUpdat
       return true
     } else if (itemId == R.id.hafiz_mode) {
       toggleHafizMode()
+      return true
+    } else if (itemId == R.id.translation_view_style) {
+      quranSettings.isTranslationModernMode = !quranSettings.isTranslationModernMode
+      invalidateOptionsMenu()
+      refreshQuranPages()
       return true
     } else if (itemId == R.id.page_theme) {
       showPageThemeSheet()

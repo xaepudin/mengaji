@@ -51,6 +51,19 @@ class CollectionLayoutTest {
     val reading = inflater.inflate(R.layout.activity_collection_reading, null)
     assertThat(reading.findViewById<View>(R.id.reading_list)).isNotNull()
     assertThat(reading.findViewById<View>(R.id.reading_progress)).isNotNull()
+    assertThat(reading.findViewById<View>(R.id.chip_layout)).isNotNull()
+    assertThat(reading.findViewById<View>(R.id.chip_script)).isNotNull()
+    assertThat(reading.findViewById<View>(R.id.chip_script_label)).isNotNull()
+    assertThat(reading.findViewById<View>(R.id.chip_translation)).isNotNull()
+    assertThat(reading.findViewById<View>(R.id.chip_text_size)).isNotNull()
+
+    val mushafRow = inflater.inflate(R.layout.item_collection_reading_mushaf, null)
+    assertThat(mushafRow.findViewById<View>(R.id.mushaf_snippet_image)).isNotNull()
+    assertThat(mushafRow.findViewById<View>(R.id.mushaf_fallback_arabic)).isNotNull()
+
+    val textSizePopup = inflater.inflate(R.layout.popup_collection_text_size, null)
+    assertThat(textSizePopup.findViewById<View>(R.id.popup_text_size_decrease)).isNotNull()
+    assertThat(textSizePopup.findViewById<View>(R.id.popup_text_size_increase)).isNotNull()
   }
 
   @Test

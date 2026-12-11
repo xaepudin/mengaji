@@ -44,7 +44,7 @@ public class AyahInfoDatabaseHandler {
   private final SQLiteDatabase database;
   private final boolean hasGlyphData;
 
-  static AyahInfoDatabaseHandler getAyahInfoDatabaseHandler(
+  public static AyahInfoDatabaseHandler getAyahInfoDatabaseHandler(
       String databaseName, QuranFileUtils quranFileUtils) {
     final File currentAyahDatabaseDirectory = quranFileUtils.getQuranAyahDatabaseDirectory();
     if (!currentAyahDatabaseDirectory.equals(quranDatabaseDirectory)) {

@@ -34,6 +34,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.quran.data.core.QuranInfo
 import com.quran.data.model.SuraAyah
+import com.quran.data.source.PageProvider
 import com.quran.labs.androidquran.QuranApplication
 import com.quran.labs.androidquran.QuranDataActivity
 import com.quran.labs.androidquran.R
@@ -41,8 +42,12 @@ import com.quran.labs.androidquran.data.QuranDataProvider
 import com.quran.labs.androidquran.data.QuranDisplayData
 import com.quran.labs.androidquran.presenter.data.ReaderReadinessTracker
 import com.quran.labs.androidquran.ui.TranslationManagerActivity
+import com.quran.labs.androidquran.ui.collection.CollectionArabicStyle
 import com.quran.labs.androidquran.ui.collection.CollectionDialogs
+import com.quran.labs.androidquran.ui.collection.MushafAyahSnippetLoader
 import com.quran.labs.androidquran.ui.helpers.QuranNavigator
+import com.quran.labs.androidquran.util.QuranFileUtils
+import com.quran.labs.androidquran.util.QuranScreenInfo
 import com.quran.labs.androidquran.util.QuranSettings
 import com.quran.labs.androidquran.util.QuranUtils
 import com.quran.mobile.collection.AyahCollectionDao
@@ -68,12 +73,16 @@ class AyahSearchActivity : AppCompatActivity() {
   @Inject lateinit var ayahSearchTranslationRepository: AyahSearchTranslationRepository
   @Inject lateinit var collectionDao: AyahCollectionDao
   @Inject lateinit var quranNavigatorFactory: QuranNavigator.Factory
+  @Inject lateinit var pageProvider: PageProvider
+  @Inject lateinit var quranFileUtils: QuranFileUtils
+  @Inject lateinit var quranScreenInfo: QuranScreenInfo
   @Inject lateinit var quranInfo: QuranInfo
   @Inject lateinit var quranDisplayData: QuranDisplayData
   @Inject lateinit var quranSettings: QuranSettings
   @Inject lateinit var readerReadinessTracker: ReaderReadinessTracker
 
   private val quranNavigator by lazy { quranNavigatorFactory.create(this) }
+  private lateinit var mushafSnippetLoader: MushafAyahSnippetLoader
 
   private enum class SearchMode {
     PHONETIC,
@@ -102,6 +111,7 @@ class AyahSearchActivity : AppCompatActivity() {
 
   private lateinit var chipVocal: TextView
   private lateinit var chipTranslation: TextView
+  private lateinit var chipMushaf: TextView
   private lateinit var chipSimilarity: TextView
   private lateinit var chipSurahFilter: TextView
 
@@ -112,6 +122,7 @@ class AyahSearchActivity : AppCompatActivity() {
   private var lastQuery: String? = null
   private var isVocal = true
   private var showTranslation = true
+  private var useMushaf = false
   private var showSimilarity = false
   private var selectedSurahFilter: Int? = null
   private var allResults: List<AyahSearchResult> = emptyList()
@@ -150,6 +161,7 @@ class AyahSearchActivity : AppCompatActivity() {
 
     chipVocal = findViewById(R.id.chip_vocal_search)
     chipTranslation = findViewById(R.id.chip_show_translation)
+    chipMushaf = findViewById(R.id.chip_mushaf_view)
     chipSimilarity = findViewById(R.id.chip_show_similarity)
     chipSurahFilter = findViewById(R.id.chip_surah_filter)
 
@@ -159,18 +171,28 @@ class AyahSearchActivity : AppCompatActivity() {
     isVocal = savedInstanceState?.getBoolean(STATE_VOCAL)
       ?: quranSettings.isAyahSearchVocal()
     showTranslation = quranSettings.isAyahSearchShowTranslation()
+    useMushaf = quranSettings.isAyahSearchUseMushaf()
     showSimilarity = quranSettings.isAyahSearchShowSimilarity()
+
+    mushafSnippetLoader = MushafAyahSnippetLoader(
+      pageProvider = pageProvider,
+      quranFileUtils = quranFileUtils,
+      quranScreenInfo = quranScreenInfo
+    )
 
     adapter = AyahSearchAdapter(
       context = this,
       quranInfo = quranInfo,
       quranDisplayData = quranDisplayData,
+      mushafSnippetLoader = mushafSnippetLoader,
+      coroutineScope = lifecycleScope,
       onResultClick = ::openResult,
       onCopyClick = ::copyResult,
       onAddToCollectionClick = ::addResultToCollection
     )
     adapter.showTranslation = showTranslation
     adapter.showSimilarity = showSimilarity
+    adapter.arabicStyle = if (useMushaf) CollectionArabicStyle.MUSHAF else CollectionArabicStyle.ME_QURAN
     resultsList.layoutManager = LinearLayoutManager(this)
     resultsList.adapter = adapter
 
@@ -239,6 +261,13 @@ class AyahSearchActivity : AppCompatActivity() {
         }
       }
     }
+  }
+
+  override fun onDestroy() {
+    if (::mushafSnippetLoader.isInitialized) {
+      mushafSnippetLoader.clear()
+    }
+    super.onDestroy()
   }
 
   override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -321,12 +350,9 @@ class AyahSearchActivity : AppCompatActivity() {
     )
     chipVocal.visibility = if (isPhonetic) View.VISIBLE else View.GONE
     chipTranslation.visibility = if (isPhonetic) View.VISIBLE else View.GONE
+    chipMushaf.visibility = View.VISIBLE
     chipSimilarity.visibility = if (isPhonetic) View.VISIBLE else View.GONE
-    filterChipsScroll.visibility = if (isPhonetic || chipSurahFilter.visibility == View.VISIBLE) {
-      View.VISIBLE
-    } else {
-      View.GONE
-    }
+    filterChipsScroll.visibility = View.VISIBLE
     examplesSection.visibility = if (isPhonetic) View.VISIBLE else View.GONE
 
     adapter.showTranslation = if (isPhonetic) showTranslation else true
@@ -367,6 +393,7 @@ class AyahSearchActivity : AppCompatActivity() {
   private fun setupFilterChips() {
     chipVocal.setOnClickListener { toggleVocalSearch() }
     chipTranslation.setOnClickListener { toggleShowTranslation() }
+    chipMushaf.setOnClickListener { toggleMushafView() }
     chipSimilarity.setOnClickListener { toggleShowSimilarity() }
     chipSurahFilter.setOnClickListener { showSurahFilterDialog() }
     emptyTryNonVocal.setOnClickListener {
@@ -389,8 +416,16 @@ class AyahSearchActivity : AppCompatActivity() {
   private fun updateFilterChipStyles() {
     styleChip(chipVocal, isVocal)
     styleChip(chipTranslation, showTranslation)
+    styleChip(chipMushaf, useMushaf)
     styleChip(chipSimilarity, showSimilarity)
     styleChip(chipSurahFilter, selectedSurahFilter != null)
+  }
+
+  private fun toggleMushafView() {
+    useMushaf = !useMushaf
+    quranSettings.setAyahSearchUseMushaf(useMushaf)
+    adapter.arabicStyle = if (useMushaf) CollectionArabicStyle.MUSHAF else CollectionArabicStyle.ME_QURAN
+    updateFilterChipStyles()
   }
 
   private fun styleChip(chip: TextView, selected: Boolean) {

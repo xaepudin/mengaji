@@ -8,7 +8,6 @@ import com.quran.data.page.provider.linebyline.Madani1441LinePageProvider
 import com.quran.data.page.provider.newmadani.NewMadaniPageProvider
 import com.quran.data.page.provider.newmadani.NewerNewMadaniPageProvider
 import com.quran.data.page.provider.shemerly.ShemerlyPageProvider
-import com.quran.data.page.provider.tajweed.TajweedPageProvider
 import com.quran.data.pageinfo.mapper.AyahMapper
 import com.quran.data.pageinfo.mapper.IdentityAyahMapper
 import com.quran.data.source.PageProvider
@@ -76,19 +75,8 @@ object QuranDataModule {
   }
 
   @JvmStatic
-  @Provides
-  @IntoMap
-  @StringKey("shemerly")
   fun provideShemerlyPageSet(): PageProvider {
     return ShemerlyPageProvider()
-  }
-
-  @JvmStatic
-  @Provides
-  @IntoMap
-  @StringKey("tajweed")
-  fun provideTajweedPageSet(): PageProvider {
-    return TajweedPageProvider()
   }
 
   @Named(DependencyInjectionConstants.FALLBACK_PAGE_TYPE)

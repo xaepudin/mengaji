@@ -65,6 +65,10 @@ interface ApplicationComponent : QuranApplicationComponent {
   // subcomponents
   fun activityComponentFactory(): ActivityComponent.Factory
   fun quranNavigatorFactory(): QuranNavigator.Factory
+  fun quranInfo(): com.quran.data.core.QuranInfo
+  fun pageProvider(): com.quran.data.source.PageProvider
+  fun quranFileUtils(): com.quran.labs.androidquran.util.QuranFileUtils
+  fun quranScreenInfo(): com.quran.labs.androidquran.util.QuranScreenInfo
 
   // application
   fun inject(quranApplication: QuranApplication)
