@@ -41,11 +41,16 @@ public class QuranSettings implements PageThemeSettings {
   private static final String PREF_READING_BOOKMARKS_COLLAPSED = "reading_bookmarks_collapsed";
   private static final String PREF_TAGS_COLLAPSED = "tags_collapsed";
   private static final String PREF_COLLECTION_READING_CONTINUOUS = "collection_reading_continuous";
+  private static final String PREF_COLLECTION_READING_MODE = "collection_reading_mode";
+  private static final String PREF_COLLECTION_READING_STYLE = "collection_reading_style";
   private static final String PREF_COLLECTION_READING_TEXT_SIZE = "collection_reading_text_size";
+  private static final String PREF_AYAH_SEARCH_USE_MUSHAF = "ayah_search_use_mushaf";
+  private static final String PREF_TRANSLATION_MODERN_MODE = "translation_modern_mode";
   private static final String PREF_MIGRATED_UNIFIED_COLLECTIONS = "migrated_unified_collections";
   private static final String PREF_HAFIZ_BAR_X_FRACTION = "hafiz_bar_x_fraction";
   private static final String PREF_HAFIZ_BAR_Y_FRACTION = "hafiz_bar_y_fraction";
   private static final String PREF_SHOW_JUZ_TAB = "showJuzTab";
+  private static final String PREF_SHOW_KHATAM_PLAN = "showKhatamPlan";
   private static final String PREF_HIFZ_SORT_BY = "hifz_sort_by";
   private static final String PREF_HIFZ_SORT_ASC = "hifz_sort_asc";
   private static final String PREF_COLLECTION_SORT_PREFIX = "collection_sort_";
@@ -181,6 +186,52 @@ public class QuranSettings implements PageThemeSettings {
     prefs.edit().putBoolean(PREF_COLLECTION_READING_CONTINUOUS, continuous).apply();
   }
 
+  public String getCollectionReadingMode() {
+    String stored = prefs.getString(PREF_COLLECTION_READING_MODE, null);
+    if (stored != null) {
+      return stored;
+    }
+    if (prefs.contains(PREF_COLLECTION_READING_CONTINUOUS)) {
+      return isCollectionReadingContinuous() ? "continuous" : "cards";
+    }
+    return "continuous";
+  }
+
+  public void setCollectionReadingMode(String mode) {
+    prefs.edit()
+        .putString(PREF_COLLECTION_READING_MODE, mode)
+        .putBoolean(PREF_COLLECTION_READING_CONTINUOUS, "continuous".equals(mode))
+        .apply();
+  }
+
+  public String getCollectionReadingStyle() {
+    String stored = prefs.getString(PREF_COLLECTION_READING_STYLE, null);
+    if (stored != null) {
+      return stored;
+    }
+    return "mushaf";
+  }
+
+  public void setCollectionReadingStyle(String style) {
+    prefs.edit().putString(PREF_COLLECTION_READING_STYLE, style).apply();
+  }
+
+  public boolean isAyahSearchUseMushaf() {
+    return prefs.getBoolean(PREF_AYAH_SEARCH_USE_MUSHAF, false);
+  }
+
+  public void setAyahSearchUseMushaf(boolean useMushaf) {
+    prefs.edit().putBoolean(PREF_AYAH_SEARCH_USE_MUSHAF, useMushaf).apply();
+  }
+
+  public boolean isTranslationModernMode() {
+    return prefs.getBoolean(PREF_TRANSLATION_MODERN_MODE, true);
+  }
+
+  public void setTranslationModernMode(boolean modern) {
+    prefs.edit().putBoolean(PREF_TRANSLATION_MODERN_MODE, modern).apply();
+  }
+
   public int getCollectionReadingTextSize() {
     return prefs.getInt(PREF_COLLECTION_READING_TEXT_SIZE, 24);
   }
@@ -199,6 +250,14 @@ public class QuranSettings implements PageThemeSettings {
 
   public boolean isShowJuzTab() {
     return prefs.getBoolean(PREF_SHOW_JUZ_TAB, false);
+  }
+
+  public boolean isShowKhatamPlan() {
+    return prefs.getBoolean(PREF_SHOW_KHATAM_PLAN, true);
+  }
+
+  public void setShowKhatamPlan(boolean show) {
+    prefs.edit().putBoolean(PREF_SHOW_KHATAM_PLAN, show).apply();
   }
 
   public String getHifzSortBy() {

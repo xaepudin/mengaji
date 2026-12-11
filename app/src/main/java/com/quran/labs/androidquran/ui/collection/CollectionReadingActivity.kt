@@ -5,13 +5,19 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.PopupMenu
+import android.widget.PopupWindow
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -32,6 +38,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.quran.data.core.QuranInfo
 import com.quran.data.model.SuraAyah
+import com.quran.data.source.PageProvider
 import com.quran.labs.androidquran.QuranApplication
 import com.quran.labs.androidquran.QuranDataActivity
 import com.quran.labs.androidquran.R
@@ -57,6 +64,8 @@ import com.quran.labs.androidquran.service.util.DefaultDownloadReceiver
 import com.quran.labs.androidquran.service.util.QuranDownloadNotifier
 import com.quran.labs.androidquran.ui.helpers.QuranNavigator
 import com.quran.labs.androidquran.util.AudioUtils
+import com.quran.labs.androidquran.util.QuranFileUtils
+import com.quran.labs.androidquran.util.QuranScreenInfo
 import com.quran.labs.androidquran.util.QuranSettings
 import com.quran.mobile.collection.AyahCollectionDao
 import com.quran.mobile.collection.model.AyahCollection
@@ -85,6 +94,9 @@ class CollectionReadingActivity : AppCompatActivity(),
   @Inject lateinit var collectionDao: AyahCollectionDao
   @Inject lateinit var lafziSearchRepository: LafziSearchRepository
   @Inject lateinit var translationRepository: AyahSearchTranslationRepository
+  @Inject lateinit var pageProvider: PageProvider
+  @Inject lateinit var quranFileUtils: QuranFileUtils
+  @Inject lateinit var quranScreenInfo: QuranScreenInfo
   @Inject lateinit var quranInfo: QuranInfo
   @Inject lateinit var quranDisplayData: QuranDisplayData
   @Inject lateinit var quranNavigatorFactory: QuranNavigator.Factory
@@ -97,7 +109,9 @@ class CollectionReadingActivity : AppCompatActivity(),
   @Inject lateinit var audioUtils: AudioUtils
 
   private val quranNavigator by lazy { quranNavigatorFactory.create(this) }
+  private lateinit var mushafSnippetLoader: MushafAyahSnippetLoader
 
+  private lateinit var toolbar: Toolbar
   private lateinit var sheetHost: ViewGroup
   private lateinit var readingList: RecyclerView
   private lateinit var layoutManager: LinearLayoutManager
@@ -105,6 +119,17 @@ class CollectionReadingActivity : AppCompatActivity(),
   private lateinit var progress: ProgressBar
   private lateinit var emptyView: View
   private lateinit var collectionNoteView: TextView
+
+  private lateinit var chipLayout: View
+  private lateinit var chipLayoutLabel: TextView
+  private lateinit var chipLayoutChevron: ImageView
+  private lateinit var chipScript: View
+  private lateinit var chipScriptLabel: TextView
+  private lateinit var chipScriptChevron: ImageView
+  private lateinit var chipTranslation: TextView
+  private lateinit var chipTextSize: View
+  private lateinit var chipTextSizeLabel: TextView
+  private var textSizePopup: PopupWindow? = null
 
   private lateinit var hifzBar: View
   private lateinit var hifzProgressText: TextView
@@ -129,7 +154,8 @@ class CollectionReadingActivity : AppCompatActivity(),
   private var collectionId: Long = -1
   private var currentSort: CollectionEntrySort = CollectionEntrySort.MANUAL
   private var showTranslation = true
-  private var continuousAyahs = false
+  private var readingMode: CollectionReadingMode = CollectionReadingMode.CONTINUOUS
+  private var arabicStyle: CollectionArabicStyle = CollectionArabicStyle.MUSHAF
   private var hifzMode = false
   private var hifzFirstWord = false
   private var textSizeSp = 24
@@ -163,10 +189,17 @@ class CollectionReadingActivity : AppCompatActivity(),
 
     currentSort = CollectionEntrySort.fromKey(quranSettings.getCollectionSortOrder(collectionId))
     showTranslation = quranSettings.isCollectionReadingShowTranslation()
-    continuousAyahs = quranSettings.isCollectionReadingContinuous()
+    readingMode = CollectionReadingMode.fromKey(quranSettings.collectionReadingMode)
+    arabicStyle = CollectionArabicStyle.fromKey(quranSettings.collectionReadingStyle)
     textSizeSp = quranSettings.collectionReadingTextSize.coerceIn(MIN_TEXT_SIZE_SP, MAX_TEXT_SIZE_SP)
 
-    val toolbar = findViewById<Toolbar>(R.id.toolbar)
+    mushafSnippetLoader = MushafAyahSnippetLoader(
+      pageProvider = pageProvider,
+      quranFileUtils = quranFileUtils,
+      quranScreenInfo = quranScreenInfo
+    )
+
+    toolbar = findViewById(R.id.toolbar)
     setSupportActionBar(toolbar)
     supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
@@ -175,6 +208,16 @@ class CollectionReadingActivity : AppCompatActivity(),
     progress = findViewById(R.id.reading_progress)
     emptyView = findViewById(R.id.reading_empty)
     collectionNoteView = findViewById(R.id.reading_collection_note)
+
+    chipLayout = findViewById(R.id.chip_layout)
+    chipLayoutLabel = findViewById(R.id.chip_layout_label)
+    chipLayoutChevron = findViewById(R.id.chip_layout_chevron)
+    chipScript = findViewById(R.id.chip_script)
+    chipScriptLabel = findViewById(R.id.chip_script_label)
+    chipScriptChevron = findViewById(R.id.chip_script_chevron)
+    chipTranslation = findViewById(R.id.chip_translation)
+    chipTextSize = findViewById(R.id.chip_text_size)
+    chipTextSizeLabel = findViewById(R.id.chip_text_size_label)
 
     hifzBar = findViewById(R.id.reading_hifz_bar)
     hifzProgressText = findViewById(R.id.hifz_progress_text)
@@ -198,6 +241,8 @@ class CollectionReadingActivity : AppCompatActivity(),
       quranInfo = quranInfo,
       quranDisplayData = quranDisplayData,
       showPageNumber = false,
+      mushafSnippetLoader = mushafSnippetLoader,
+      coroutineScope = lifecycleScope,
       onResultClick = ::openResultOrEntry,
       onCopyClick = ::copyAyah,
       onGroupOpenClick = ::openEntryRange,
@@ -205,13 +250,15 @@ class CollectionReadingActivity : AppCompatActivity(),
       onHifzProgressChanged = ::updateHifzProgress
     )
     adapter.showTranslation = showTranslation
-    adapter.showContinuous = continuousAyahs
+    adapter.readingMode = readingMode
+    adapter.arabicStyle = arabicStyle
     adapter.arabicTextSizeSp = textSizeSp.toFloat()
 
     layoutManager = LinearLayoutManager(this)
     readingList.layoutManager = layoutManager
     readingList.adapter = adapter
 
+    setupControlsChips()
     setupHifzBar()
     setupAudioBar()
 
@@ -258,6 +305,15 @@ class CollectionReadingActivity : AppCompatActivity(),
     super.onStop()
   }
 
+  override fun onDestroy() {
+    textSizePopup?.dismiss()
+    textSizePopup = null
+    if (::mushafSnippetLoader.isInitialized) {
+      mushafSnippetLoader.clear()
+    }
+    super.onDestroy()
+  }
+
   override fun onCreateOptionsMenu(menu: Menu): Boolean {
     menuInflater.inflate(R.menu.collection_reading_menu, menu)
     return true
@@ -300,10 +356,12 @@ class CollectionReadingActivity : AppCompatActivity(),
       }
     }
 
-    menu.findItem(R.id.action_reading_options)?.let { item ->
+    menu.findItem(R.id.action_sort_entries)?.let { item ->
+      item.isVisible = orderedEntries.size >= 2
+      val isSorted = currentSort != CollectionEntrySort.MANUAL
       val drawable = item.icon?.mutate()
       if (drawable != null) {
-        DrawableCompat.setTint(drawable, defaultTint)
+        DrawableCompat.setTint(drawable, if (isSorted) activeTint else defaultTint)
         item.icon = drawable
       }
     }
@@ -339,12 +397,165 @@ class CollectionReadingActivity : AppCompatActivity(),
         return true
       }
 
-      R.id.action_reading_options -> {
-        showReadingOptionsSheet()
+      R.id.action_sort_entries -> {
+        showSortMenu()
         return true
       }
     }
     return super.onOptionsItemSelected(item)
+  }
+
+  private fun setupControlsChips() {
+    chipLayout.setOnClickListener { showLayoutMenu() }
+    chipScript.setOnClickListener { showScriptMenu() }
+    chipTranslation.setOnClickListener { toggleTranslation() }
+    chipTextSize.setOnClickListener { showTextSizePopup() }
+    updateControlsChips()
+  }
+
+  private fun updateControlsChips() {
+    val activeColor = ContextCompat.getColor(this, R.color.accent_navy_gold)
+    val defaultTextColor = ContextCompat.getColor(this, R.color.text_primary)
+    val defaultIconColor = ContextCompat.getColor(this, R.color.sura_details_color)
+
+    val layoutLabelRes = when (readingMode) {
+      CollectionReadingMode.CARDS -> R.string.collection_reading_mode_cards
+      CollectionReadingMode.CONTINUOUS -> R.string.collection_reading_mode_continuous
+    }
+    chipLayoutLabel.setText(layoutLabelRes)
+    val layoutActive = readingMode != CollectionReadingMode.CONTINUOUS
+    chipLayout.setBackgroundResource(
+      if (layoutActive) R.drawable.chip_selected_background else R.drawable.chip_unselected_background
+    )
+    chipLayoutLabel.setTextColor(if (layoutActive) activeColor else defaultTextColor)
+    chipLayoutChevron.setColorFilter(if (layoutActive) activeColor else defaultIconColor)
+
+    chipScript.visibility = View.VISIBLE
+    val scriptLabelRes = when (arabicStyle) {
+      CollectionArabicStyle.ME_QURAN -> R.string.collection_reading_font_me_quran
+      CollectionArabicStyle.MUSHAF -> R.string.collection_reading_mode_mushaf
+    }
+    chipScriptLabel.setText(scriptLabelRes)
+    val scriptActive = arabicStyle != CollectionArabicStyle.MUSHAF
+    chipScript.setBackgroundResource(
+      if (scriptActive) R.drawable.chip_selected_background else R.drawable.chip_unselected_background
+    )
+    chipScriptLabel.setTextColor(if (scriptActive) activeColor else defaultTextColor)
+    chipScriptChevron.setColorFilter(if (scriptActive) activeColor else defaultIconColor)
+
+    chipTranslation.setBackgroundResource(
+      if (showTranslation) R.drawable.chip_selected_background else R.drawable.chip_unselected_background
+    )
+    chipTranslation.setTextColor(if (showTranslation) activeColor else defaultTextColor)
+
+    chipTextSizeLabel.text = getString(R.string.collection_reading_chip_text_size, textSizeSp)
+  }
+
+  private fun showScriptMenu() {
+    val popup = PopupMenu(this, chipScript)
+    val styles = listOf(
+      CollectionArabicStyle.MUSHAF to R.string.collection_reading_mode_mushaf,
+      CollectionArabicStyle.ME_QURAN to R.string.collection_reading_font_me_quran
+    )
+    styles.forEachIndexed { idx, (style, labelRes) ->
+      val label = getString(labelRes)
+      val title = if (style == arabicStyle) "✓ $label" else label
+      popup.menu.add(Menu.NONE, idx, idx, title)
+    }
+    popup.setOnMenuItemClickListener { item ->
+      styles.getOrNull(item.itemId)?.first?.let { setArabicStyle(it) }
+      true
+    }
+    popup.show()
+  }
+
+  private fun setArabicStyle(style: CollectionArabicStyle) {
+    if (arabicStyle == style) return
+    arabicStyle = style
+    quranSettings.setCollectionReadingStyle(style.key)
+    adapter.arabicStyle = style
+    updateControlsChips()
+  }
+
+  private fun showLayoutMenu() {
+    val popup = PopupMenu(this, chipLayout)
+    val modes = listOf(
+      CollectionReadingMode.CONTINUOUS to R.string.collection_reading_mode_continuous,
+      CollectionReadingMode.CARDS to R.string.collection_reading_mode_cards
+    )
+    modes.forEachIndexed { idx, (mode, labelRes) ->
+      val label = getString(labelRes)
+      val title = if (mode == readingMode) "✓ $label" else label
+      popup.menu.add(Menu.NONE, idx, idx, title)
+    }
+    popup.setOnMenuItemClickListener { item ->
+      modes.getOrNull(item.itemId)?.first?.let { setReadingMode(it) }
+      true
+    }
+    popup.show()
+  }
+
+  private fun showTextSizePopup() {
+    textSizePopup?.dismiss()
+    val content = LayoutInflater.from(this).inflate(R.layout.popup_collection_text_size, null)
+    val btnDecrease = content.findViewById<TextView>(R.id.popup_text_size_decrease)
+    val valueView = content.findViewById<TextView>(R.id.popup_text_size_value)
+    val btnIncrease = content.findViewById<TextView>(R.id.popup_text_size_increase)
+
+    fun refreshPopup() {
+      valueView.text = "${textSizeSp}sp"
+      val canDecrease = textSizeSp > MIN_TEXT_SIZE_SP
+      val canIncrease = textSizeSp < MAX_TEXT_SIZE_SP
+      btnDecrease.isEnabled = canDecrease
+      btnDecrease.alpha = if (canDecrease) 1f else 0.35f
+      btnIncrease.isEnabled = canIncrease
+      btnIncrease.alpha = if (canIncrease) 1f else 0.35f
+    }
+
+    btnDecrease.setOnClickListener {
+      setTextSize(textSizeSp - 2)
+      refreshPopup()
+    }
+    btnIncrease.setOnClickListener {
+      setTextSize(textSizeSp + 2)
+      refreshPopup()
+    }
+    refreshPopup()
+
+    val popup = PopupWindow(
+      content,
+      ViewGroup.LayoutParams.WRAP_CONTENT,
+      ViewGroup.LayoutParams.WRAP_CONTENT,
+      true
+    ).apply {
+      setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+      isOutsideTouchable = true
+      elevation = dp(8).toFloat()
+      setOnDismissListener { textSizePopup = null }
+    }
+    textSizePopup = popup
+    popup.showAsDropDown(chipTextSize, 0, dp(6))
+  }
+
+  private fun showSortMenu() {
+    if (orderedEntries.size < 2) return
+    val anchor = toolbar.findViewById<View>(R.id.action_sort_entries) ?: toolbar
+    val popup = PopupMenu(this, anchor)
+    val options = listOf(
+      CollectionEntrySort.MANUAL to R.string.collection_sort_manual,
+      CollectionEntrySort.LOCATION_ASC to R.string.collection_sort_location_asc,
+      CollectionEntrySort.LOCATION_DESC to R.string.collection_sort_location_desc
+    )
+    options.forEachIndexed { idx, (sort, labelRes) ->
+      val label = getString(labelRes)
+      val title = if (sort == currentSort) "✓ $label" else label
+      popup.menu.add(Menu.NONE, idx, idx, title)
+    }
+    popup.setOnMenuItemClickListener { item ->
+      options.getOrNull(item.itemId)?.first?.let { selectSort(it) }
+      true
+    }
+    popup.show()
   }
 
   private fun setupHifzBar() {
@@ -406,6 +617,7 @@ class CollectionReadingActivity : AppCompatActivity(),
   }
 
   private fun updateControlsBarState() {
+    updateControlsChips()
     invalidateOptionsMenu()
   }
 
@@ -421,15 +633,15 @@ class CollectionReadingActivity : AppCompatActivity(),
     hifzProgressText.text = getString(R.string.collection_reading_hifz_progress, revealed, total)
   }
 
-  private fun setContinuousMode(enabled: Boolean) {
-    if (continuousAyahs == enabled) return
-    continuousAyahs = enabled
-    quranSettings.setCollectionReadingContinuous(continuousAyahs)
-    adapter.showContinuous = continuousAyahs
+  private fun setReadingMode(mode: CollectionReadingMode) {
+    if (readingMode == mode) return
+    readingMode = mode
+    quranSettings.setCollectionReadingMode(mode.key)
+    adapter.readingMode = mode
     updateControlsBarState()
   }
 
-  private fun toggleTranslation(onResolved: ((Boolean) -> Unit)? = null) {
+  private fun toggleTranslation() {
     lifecycleScope.launch {
       val hasTranslation = translationRepository.hasDownloadedTranslation()
       if (!hasTranslation) {
@@ -444,7 +656,6 @@ class CollectionReadingActivity : AppCompatActivity(),
           R.string.no_translation_installed,
           Toast.LENGTH_SHORT
         ).show()
-        onResolved?.invoke(false)
         return@launch
       }
 
@@ -452,7 +663,6 @@ class CollectionReadingActivity : AppCompatActivity(),
       quranSettings.setCollectionReadingShowTranslation(showTranslation)
       adapter.showTranslation = showTranslation
       updateControlsBarState()
-      onResolved?.invoke(showTranslation)
       if (showTranslation && !translationsLoaded && loadedIds.isNotEmpty()) {
         lazyLoadTranslations()
       }
@@ -465,6 +675,7 @@ class CollectionReadingActivity : AppCompatActivity(),
     textSizeSp = clamped
     quranSettings.setCollectionReadingTextSize(textSizeSp)
     adapter.arabicTextSizeSp = textSizeSp.toFloat()
+    updateControlsChips()
   }
 
   private fun selectSort(sort: CollectionEntrySort) {
@@ -475,24 +686,6 @@ class CollectionReadingActivity : AppCompatActivity(),
       stopPlayback()
     }
     loadCollection()
-  }
-
-  private fun showReadingOptionsSheet() {
-    CollectionReadingOptionsSheetWrapper.show(
-      context = this,
-      hostContainer = sheetHost,
-      initialContinuous = continuousAyahs,
-      initialShowTranslation = showTranslation,
-      initialTextSizeSp = textSizeSp,
-      minTextSizeSp = MIN_TEXT_SIZE_SP,
-      maxTextSizeSp = MAX_TEXT_SIZE_SP,
-      initialSort = currentSort,
-      showSortOptions = orderedEntries.size >= 2,
-      onSetContinuous = ::setContinuousMode,
-      onToggleTranslation = { onResolved -> toggleTranslation(onResolved) },
-      onSetTextSizeSp = ::setTextSize,
-      onSelectSort = ::selectSort
-    )
   }
 
   private fun resolveCurrentEntryIndex(): Int {
@@ -1040,7 +1233,7 @@ class CollectionReadingActivity : AppCompatActivity(),
   )
 
   private fun openResultOrEntry(result: AyahSearchResult) {
-    if (continuousAyahs) {
+    if (readingMode != CollectionReadingMode.CARDS) {
       openEntryRange(result)
     } else {
       openAyah(result)

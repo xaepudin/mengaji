@@ -17,8 +17,8 @@
       android:title="@string/collection_reading_jump_entry"
       app:showAsAction="always" />
   <item
-      android:id="@+id/action_reading_options"
-      android:icon="@drawable/ic_hafiz_tune"
-      android:title="@string/collection_reading_display_settings"
+      android:id="@+id/action_sort_entries"
+      android:icon="@drawable/ic_sort_24"
+      android:title="@string/collection_reading_order"
       app:showAsAction="always" />
 </menu>

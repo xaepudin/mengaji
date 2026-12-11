@@ -31,6 +31,8 @@
   <string name="menu_show_recents" translatable="false">@string/recent_pages</string>
   <string name="menu_show_date">Show Date</string>
   <string name="menu_translation">Show Translation</string>
+  <string name="menu_translation_switch_classic">Classic translation view</string>
+  <string name="menu_translation_switch_modern">Modern translation view</string>
   <string name="menu_back_to_page">Show Quran</string>
   <string name="menu_hafiz_mode">Hifz mode</string>
   <string name="menu_hafiz_reveal_all">Reveal all</string>
@@ -42,6 +44,15 @@
   <string name="menu_get_translations">Get Translations</string>
   <string name="menu_jump">@string/gotoPage</string>
   <string name="gotoPage">Go to page</string>
+  <string name="jump_tab_page">Page</string>
+  <string name="jump_tab_sura_ayah">Surah &amp; Ayah</string>
+  <string name="jump_page_hint">Page (1–%1$d)</string>
+  <string name="jump_sura_label">Surah</string>
+  <string name="jump_sura_search_hint">Filter surah…</string>
+  <string name="jump_ayah_hint">Ayah (1–%1$d)</string>
+  <string name="jump_juz_chip">Juz %1$d</string>
+  <string name="jump_go_to_page_cta">Go to Page %1$s</string>
+  <string name="recent_pages_latest">Latest</string>
   <string name="sura_and_ayah">Sura and Ayah</string>
   <string name="please_wait">Please wait…</string>
 
@@ -624,6 +635,10 @@
   </plurals>
   <string name="collection_reading_mode_continuous">Continuous</string>
   <string name="collection_reading_mode_cards">Cards</string>
+  <string name="collection_reading_mode_mushaf">Mushaf</string>
+  <string name="collection_reading_font_me_quran">Text</string>
+  <string name="collection_reading_chip_text_size">Aa · %1$d</string>
+  <string name="collection_reading_mushaf_page_badge">Page %1$d</string>
   <string name="collection_reading_text_smaller">Decrease text size</string>
   <string name="collection_reading_text_larger">Increase text size</string>
   <string name="collection_reading_jump_entry">Jump to entry</string>
@@ -795,6 +810,8 @@
   <string name="hifz_surah_scope">Surah %1$d · %2$d ayahs · %3$s</string>
   <string name="prefs_show_juz_tab_title">Show Juz\' tab</string>
   <string name="prefs_show_juz_tab_summary">Display the Juz\' section on the home tab bar</string>
+  <string name="prefs_show_khatam_plan_title">Show Khatam plan</string>
+  <string name="prefs_show_khatam_plan_summary">Display the daily Khatam reading plan card on the Surahs tab</string>
 
   <!-- Ayah Notes / Tadabbur Journal -->
   <string name="ayah_notes_title">Tadabbur Notes</string>

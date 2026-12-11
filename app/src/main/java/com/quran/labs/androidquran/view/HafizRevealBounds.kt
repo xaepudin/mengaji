@@ -205,12 +205,20 @@ object HafizRevealBounds {
     val lineBounds = pageLineBounds[line] ?: return
     bounds.top = lineBounds.top
     bounds.bottom = lineBounds.bottom
-    // expand vertically to the adjacent lines, like the full ayah cover does
+    val maxInterLineGap = lineBounds.height() * 0.6f
+    // Expand vertically to immediately adjacent lines, but never bridge across a sura header
+    // or Bismillah gap (where line numbers may still be consecutive in some ayahinfo DBs).
     pageLineBounds[line - 1]?.let { previous ->
-      bounds.top = previous.bottom + (lineBounds.top - previous.bottom) / 2f
+      val gap = lineBounds.top - previous.bottom
+      if (gap in 0f..maxInterLineGap) {
+        bounds.top = previous.bottom + gap / 2f
+      }
     }
     pageLineBounds[line + 1]?.let { next ->
-      bounds.bottom = lineBounds.bottom + (next.top - lineBounds.bottom) / 2f
+      val gap = next.top - lineBounds.bottom
+      if (gap in 0f..maxInterLineGap) {
+        bounds.bottom = lineBounds.bottom + gap / 2f
+      }
     }
   }
 

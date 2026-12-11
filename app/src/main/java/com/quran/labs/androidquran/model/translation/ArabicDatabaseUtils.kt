@@ -3,7 +3,9 @@ package com.quran.labs.androidquran.model.translation
 import android.content.Context
 import android.database.Cursor
 import androidx.annotation.VisibleForTesting
+import com.quran.data.core.AR_BASMALLAH
 import com.quran.data.core.QuranInfo
+import com.quran.data.core.getAyahWithoutBasmallah
 import com.quran.data.di.AppScope
 import com.quran.data.model.QuranText
 import com.quran.data.model.SuraAyah
@@ -65,6 +67,35 @@ open class ArabicDatabaseUtils @Inject internal constructor(
    */
   fun readRawVersesSync(start: SuraAyah, end: SuraAyah): List<QuranText> =
     queryVerses(start, end, includeSyntheticBasmallah = false)
+
+  /**
+   * Reads full Uthmani verse texts from `quran.ar.db` for the given global ayah IDs, stripping
+   * any prefixed Basmallah on non-Fatihah/non-Tawbah ayah 1 to match the app's Translation view.
+   */
+  suspend fun readFullVersesByIds(ids: List<Int>): Map<Int, String> = withContext(Dispatchers.IO) {
+    if (ids.isEmpty()) return@withContext emptyMap()
+    val handler = getArabicDatabaseHandler() ?: return@withContext emptyMap()
+    val result = HashMap<Int, String>(ids.size)
+    // Chunk IN (...) clauses to stay well below SQLite's variable/expression limits.
+    for (chunk in ids.chunked(400)) {
+      var cursor: Cursor? = null
+      try {
+        cursor = handler.getVersesByIds(chunk)
+        while (cursor?.moveToNext() == true) {
+          val id = cursor.getInt(0)
+          val sura = cursor.getInt(1)
+          val ayah = cursor.getInt(2)
+          val rawText = cursor.getString(3) ?: continue
+          result[id] = getAyahWithoutBasmallah(sura, ayah, rawText)
+        }
+      } catch (_: Exception) {
+        // Ignore if Arabic database is missing or unavailable; caller falls back to bundled text.
+      } finally {
+        closeCursor(cursor)
+      }
+    }
+    result
+  }
 
   private fun queryVerses(
     start: SuraAyah,

@@ -20,6 +20,146 @@
       app:title="@string/collection_reading"
       app:titleTextColor="@color/toolbar_text" />
 
+  <HorizontalScrollView
+      android:id="@+id/reading_controls_bar"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:background="@color/toolbar"
+      android:clipToPadding="false"
+      android:overScrollMode="never"
+      android:paddingStart="14dp"
+      android:paddingTop="2dp"
+      android:paddingEnd="14dp"
+      android:paddingBottom="10dp"
+      android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+      <LinearLayout
+          android:id="@+id/chip_layout"
+          android:layout_width="wrap_content"
+          android:layout_height="34dp"
+          android:layout_marginEnd="8dp"
+          android:background="@drawable/chip_unselected_background"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center_vertical"
+          android:orientation="horizontal"
+          android:paddingStart="12dp"
+          android:paddingEnd="8dp">
+
+        <TextView
+            android:id="@+id/chip_layout_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="@string/collection_reading_mode_cards"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/chip_layout_chevron"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="3dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_expand_more_24"
+            app:tint="@color/sura_details_color" />
+
+      </LinearLayout>
+
+      <LinearLayout
+          android:id="@+id/chip_script"
+          android:layout_width="wrap_content"
+          android:layout_height="34dp"
+          android:layout_marginEnd="8dp"
+          android:background="@drawable/chip_unselected_background"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center_vertical"
+          android:orientation="horizontal"
+          android:paddingStart="12dp"
+          android:paddingEnd="8dp">
+
+        <TextView
+            android:id="@+id/chip_script_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="@string/collection_reading_font_me_quran"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/chip_script_chevron"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="3dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_expand_more_24"
+            app:tint="@color/sura_details_color" />
+
+      </LinearLayout>
+
+      <TextView
+          android:id="@+id/chip_translation"
+          android:layout_width="wrap_content"
+          android:layout_height="34dp"
+          android:layout_marginEnd="8dp"
+          android:background="@drawable/chip_selected_background"
+          android:clickable="true"
+          android:focusable="true"
+          android:fontFamily="sans-serif-medium"
+          android:gravity="center"
+          android:maxLines="1"
+          android:paddingStart="12dp"
+          android:paddingEnd="12dp"
+          android:text="@string/ayah_search_chip_translation"
+          android:textColor="@color/accent_navy_gold"
+          android:textSize="13sp" />
+
+      <LinearLayout
+          android:id="@+id/chip_text_size"
+          android:layout_width="wrap_content"
+          android:layout_height="34dp"
+          android:background="@drawable/chip_unselected_background"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center_vertical"
+          android:orientation="horizontal"
+          android:paddingStart="12dp"
+          android:paddingEnd="8dp">
+
+        <TextView
+            android:id="@+id/chip_text_size_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="Aa · 24"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="3dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_expand_more_24"
+            app:tint="@color/sura_details_color" />
+
+      </LinearLayout>
+
+    </LinearLayout>
+
+  </HorizontalScrollView>
+
   <LinearLayout
       android:id="@+id/reading_hifz_bar"
       android:layout_width="match_parent"

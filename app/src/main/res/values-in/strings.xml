@@ -21,6 +21,8 @@
   <string name="menu_sort_group_by_tags">Kelompokkan Berdasarkan Label</string>
   <string name="menu_show_date">Tampilkan Tanggal</string>
   <string name="menu_translation">Tampilan Terjemahan</string>
+  <string name="menu_translation_switch_classic">Tampilan terjemahan klasik</string>
+  <string name="menu_translation_switch_modern">Tampilan terjemahan modern</string>
   <string name="menu_back_to_page">Tampilan Mushaf</string>
   <string name="menu_help">Bantuan</string>
   <string name="menu_search">Cari</string>
@@ -28,6 +30,15 @@
   <string name="menu_get_translations">Unduh Terjemahan</string>
   <string name="menu_jump">Lompat</string>
   <string name="gotoPage">Lompat ke halaman</string>
+  <string name="jump_tab_page">Halaman</string>
+  <string name="jump_tab_sura_ayah">Surah &amp; Ayat</string>
+  <string name="jump_page_hint">Halaman (1–%1$d)</string>
+  <string name="jump_sura_label">Surah</string>
+  <string name="jump_sura_search_hint">Cari surah…</string>
+  <string name="jump_ayah_hint">Ayat (1–%1$d)</string>
+  <string name="jump_juz_chip">Juz %1$d</string>
+  <string name="jump_go_to_page_cta">Buka Halaman %1$s</string>
+  <string name="recent_pages_latest">Terbaru</string>
   <string name="sura_and_ayah">Surat dan Ayat</string>
   <string name="please_wait">Harap tunggu...</string>
 
@@ -496,8 +507,12 @@
   <plurals name="collection_ayah_count">
     <item quantity="other">%d ayat</item>
   </plurals>
-  <string name="collection_reading_mode_continuous">Mushaf</string>
+  <string name="collection_reading_mode_continuous">Beruntun</string>
   <string name="collection_reading_mode_cards">Kartu</string>
+  <string name="collection_reading_mode_mushaf">Mushaf</string>
+  <string name="collection_reading_font_me_quran">Teks</string>
+  <string name="collection_reading_chip_text_size">Aa · %1$d</string>
+  <string name="collection_reading_mushaf_page_badge">Hal. %1$d</string>
   <string name="collection_reading_text_smaller">Perkecil ukuran teks</string>
   <string name="collection_reading_text_larger">Perbesar ukuran teks</string>
   <string name="collection_reading_jump_entry">Lompat ke bagian</string>
@@ -669,6 +684,8 @@
   <string name="hifz_surah_scope">Surah %1$d · %2$d ayat · %3$s</string>
   <string name="prefs_show_juz_tab_title">Tampilkan tab Juz</string>
   <string name="prefs_show_juz_tab_summary">Tampilkan bagian Juz di bilah tab beranda</string>
+  <string name="prefs_show_khatam_plan_title">Tampilkan rencana Khatam</string>
+  <string name="prefs_show_khatam_plan_summary">Tampilkan kartu rencana Khatam harian di tab Surah</string>
 
   <!-- Catatan Tadabbur -->
   <string name="ayah_notes_title">Catatan Tadabbur</string>

@@ -725,7 +725,7 @@ class HifzFragment : Fragment() {
     }
 
     Surface(
-      shape = RoundedCornerShape(16.dp),
+      shape = RoundedCornerShape(14.dp),
       color = colorResource(R.color.secondary_dark_background),
       border = BorderStroke(
         width = 1.dp,
@@ -735,27 +735,30 @@ class HifzFragment : Fragment() {
           colorResource(R.color.card_stroke_color)
         }
       ),
-      modifier = Modifier.fillMaxWidth()
+      modifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(14.dp))
+        .clickable(onClick = onPractice)
     ) {
       Column(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)
+          .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp)
       ) {
         Row(
           modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.Top
+          verticalAlignment = Alignment.CenterVertically
         ) {
           Column(modifier = Modifier.weight(1f)) {
             Text(
               text = entry.title,
-              style = MaterialTheme.typography.titleMedium,
+              style = MaterialTheme.typography.titleSmall,
               fontWeight = FontWeight.SemiBold,
               color = MaterialTheme.colorScheme.onSurface,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(1.dp))
             Text(
               text = scopeSummary,
               style = MaterialTheme.typography.bodySmall,
@@ -763,24 +766,18 @@ class HifzFragment : Fragment() {
               maxLines = 1,
               overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            Surface(shape = RoundedCornerShape(10.dp), color = badgeBg) {
-              Text(
-                text = statusLabel,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Medium,
-                color = badgeText,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-              )
-            }
           }
 
           Box {
-            IconButton(onClick = { menuExpanded = true }) {
+            IconButton(
+              onClick = { menuExpanded = true },
+              modifier = Modifier.size(34.dp)
+            ) {
               Icon(
                 painter = painterResource(R.drawable.ic_more_vert_24),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
               )
             }
             DropdownMenu(
@@ -820,7 +817,7 @@ class HifzFragment : Fragment() {
         }
 
         if (entry.note.isNotBlank()) {
-          Spacer(modifier = Modifier.height(8.dp))
+          Spacer(modifier = Modifier.height(4.dp))
           Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(end = 8.dp)
@@ -829,54 +826,96 @@ class HifzFragment : Fragment() {
               imageVector = QuranIcons.Notes,
               contentDescription = null,
               tint = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.size(14.dp)
+              modifier = Modifier.size(13.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(5.dp))
             Text(
               text = entry.note,
               style = MaterialTheme.typography.bodySmall,
               fontStyle = FontStyle.Italic,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
-              maxLines = 2,
+              maxLines = 1,
               overflow = TextOverflow.Ellipsis
             )
           }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Row(
           modifier = Modifier
             .fillMaxWidth()
             .padding(end = 8.dp),
-          horizontalArrangement = Arrangement.spacedBy(8.dp)
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-          FilledTonalButton(
-            onClick = onPractice,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-            modifier = Modifier.weight(1f)
-          ) {
-            Icon(
-              painter = painterResource(R.drawable.ic_hafiz_mode_on),
-              contentDescription = null,
-              modifier = Modifier.size(16.dp)
+          Surface(shape = RoundedCornerShape(8.dp), color = badgeBg) {
+            Text(
+              text = statusLabel,
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Medium,
+              color = badgeText,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(stringResource(R.string.hifz_practice))
           }
 
-          OutlinedButton(
-            onClick = onLogReview,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-            modifier = Modifier.weight(1f)
+          Spacer(modifier = Modifier.weight(1f))
+
+          Surface(
+            shape = RoundedCornerShape(9.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+            modifier = Modifier
+              .clip(RoundedCornerShape(9.dp))
+              .clickable(onClick = onPractice)
           ) {
-            Icon(
-              imageVector = QuranIcons.CheckCircle,
-              contentDescription = null,
-              modifier = Modifier.size(16.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(stringResource(R.string.hifz_log_review_action))
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+            ) {
+              Icon(
+                painter = painterResource(R.drawable.ic_hafiz_mode_on),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(13.dp)
+              )
+              Spacer(modifier = Modifier.width(4.dp))
+              Text(
+                text = stringResource(R.string.hifz_practice),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+              )
+            }
+          }
+
+          Surface(
+            shape = RoundedCornerShape(9.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+              .clip(RoundedCornerShape(9.dp))
+              .clickable(onClick = onLogReview)
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+            ) {
+              Icon(
+                imageVector = QuranIcons.CheckCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(13.dp)
+              )
+              Spacer(modifier = Modifier.width(4.dp))
+              Text(
+                text = stringResource(R.string.hifz_log_review_action),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+              )
+            }
           }
         }
       }

@@ -4,6 +4,11 @@
     android:id="@+id/text"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:padding="16dp"
-    android:lineSpacingMultiplier="1.1"
+    android:layout_marginStart="12dp"
+    android:layout_marginEnd="12dp"
+    android:lineSpacingMultiplier="1.35"
+    android:paddingStart="14dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="14dp"
+    android:paddingBottom="12dp"
     />
